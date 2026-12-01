@@ -163,7 +163,7 @@
         data: U().fmtDateLong(hoje()), instituicao: 'Instituto das Montanhas'
       };
       const texto = String(m.texto || '').replace(/\{(\w+)\}/g, (_, k) => campos[k] != null ? campos[k] : `{${k}}`);
-      const paras = texto.split('\n').map(l => `<p style="font-size:12.5px;line-height:1.6;margin:0 0 8px">${l.trim() ? esc(l) : '&nbsp;'}</p>`).join('');
+      const paras = texto.split('\n').map(l => `<p style="font-size:12.5px;line-height:1.6;margin:0 0 8px;text-align:justify">${l.trim() ? esc(l) : '&nbsp;'}</p>`).join('');
       let html = head(m.nome, `${p.nome} — ${campos.vinculo}`);
       html += sec(paras);
       html += signs(`${p.nome} — Contratado(a)`, 'Instituto das Montanhas — Direção');

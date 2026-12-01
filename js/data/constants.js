@@ -183,6 +183,32 @@
     // Modelos de contrato da equipe. {campos} vêm do cadastro da pessoa. Ponto de partida: a direção deve revisar o texto
     // (o cadastro salvo em Equipe → Modelos de contrato substitui estes). "vinculos" sugere o modelo ao gerar.
     MODELOS_CONTRATO: [
+      // Modelo base do Instituto para prestadores (PJ/MEI). Redigido a partir das regras da casa; deve ser revisado por advogado.
+      { id: 'mod_base_servicos', nome: 'Prestação de serviços: modelo base do Instituto (PJ / MEI)', vinculos: ['pj'], texto: [
+        'CONTRATO DE PRESTAÇÃO DE SERVIÇOS Nº ________', '',
+        'Pelo presente instrumento particular, o {instituicao}, doravante CONTRATANTE, e {nome}, inscrito(a) no CPF {cpf} e no CNPJ/MEI nº ______________________, doravante CONTRATADO(A), celebram este contrato de prestação de serviços, regido pelos artigos 593 a 609 do Código Civil Brasileiro e pela Lei Complementar nº 123/2006, no que couber, mediante as cláusulas a seguir.', '',
+        'CLÁUSULA 1ª – OBJETO. Prestação de serviços de {cargo} nos projetos: {projetos}, conforme o plano de atividades de cada projeto.', '',
+        'CLÁUSULA 2ª – ENTREGAS. O(A) CONTRATADO(A) se obriga, para cada aula ou atividade realizada, a:',
+        'a) ministrar a aula ou atividade nos dias definidos na escala do projeto;',
+        'b) elaborar o plano de aula;',
+        'c) registrar três fotografias da aula, conforme a orientação do CONTRATANTE;',
+        'd) elaborar o relatório da aula e o registro de presença dos participantes;',
+        'e) concluir os itens das alíneas “b” a “d” no mesmo dia da aula.', '',
+        'Parágrafo único. As demandas mensais (planos, relatórios, registros e demais entregas do projeto) devem ser concluídas dentro do prazo fixado pelo CONTRATANTE.', '',
+        'CLÁUSULA 3ª – PARTICIPAÇÃO EM EVENTOS. O(A) CONTRATADO(A) se obriga a participar dos eventos realizados pelo CONTRATANTE, cuja data será comunicada com antecedência razoável.', '',
+        'CLÁUSULA 4ª – AUSÊNCIAS E REPOSIÇÃO. Se não for possível realizar uma aula na data prevista, o(a) CONTRATADO(A) deverá avisar o CONTRATANTE com antecedência mínima de 48 (quarenta e oito) horas e repor a aula em outro dia previamente acordado.', '',
+        'CLÁUSULA 5ª – UNIFORME. O(A) CONTRATADO(A) deverá comparecer às atividades trajado(a) com o uniforme do CONTRATANTE.', '',
+        'CLÁUSULA 6ª – REMUNERAÇÃO. O valor mensal é de até {remuneracao}, devido somente quando todas as entregas do mês de referência forem concluídas no prazo. O pagamento será feito sempre no dia 15 do mês seguinte ao da prestação. Mês com entregas incompletas não gera pagamento, salvo o disposto na Cláusula 8ª.', '',
+        'CLÁUSULA 7ª – NOTA FISCAL. A nota fiscal (ou recibo, quando aplicável) referente ao mês deverá ser enviada ao CONTRATANTE até o dia 10 do mês seguinte. A nota enviada fora do prazo será paga no próximo dia 15 após o envio.', '',
+        'CLÁUSULA 8ª – CONFERÊNCIA MENSAL. No início de cada mês, o CONTRATANTE conferirá as entregas do mês anterior. Havendo pendências, o(a) CONTRATADO(A) poderá concluí-las até o dia 10 desse mês. Depois desse prazo, o mês será considerado sem a conclusão integral das entregas.', '',
+        'CLÁUSULA 9ª – AUTONOMIA E INEXISTÊNCIA DE VÍNCULO. A prestação se dá com autonomia técnica e sem vínculo empregatício. Os horários, prazos e exigências previstos neste contrato são condições do serviço contratado e de sua entrega, e não controle de jornada.', '',
+        'CLÁUSULA 10ª – SIGILO E PROTEÇÃO DE DADOS. O(A) CONTRATADO(A) manterá sigilo sobre os dados pessoais de alunos, famílias e colaboradores, nos termos da Lei nº 13.709/2018 (LGPD). As imagens de crianças e adolescentes serão usadas somente para fins institucionais, conforme a autorização de imagem dos responsáveis, sendo vedada a publicação em perfis pessoais.', '',
+        'CLÁUSULA 11ª – VIGÊNCIA. Este contrato vigora de {inicio} até {termino}, podendo ser renovado por termo aditivo escrito.', '',
+        'CLÁUSULA 12ª – RESCISÃO. Qualquer das partes pode rescindir este contrato mediante aviso prévio de 30 (trinta) dias. A inexecução grave das obrigações autoriza a rescisão imediata, por notificação escrita, com pagamento apenas das entregas já concluídas.', '',
+        'CLÁUSULA 13ª – TRIBUTOS. O(A) CONTRATADO(A) é responsável pelos seus tributos e obrigações previdenciárias, como MEI ou pessoa jurídica.', '',
+        'CLÁUSULA 14ª – FORO. Fica eleito o foro da comarca do domicílio do CONTRATANTE para dirimir dúvidas deste contrato.', '',
+        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.', 'Data: {data}'
+      ].join('\n') },
       { id: 'mod_pj', nome: 'Prestação de serviços (PJ / MEI)', vinculos: ['pj'], texto: [
         'CONTRATO DE PRESTAÇÃO DE SERVIÇOS', '',
         'Pelo presente instrumento, o {instituicao}, doravante CONTRATANTE, e {nome}, inscrito(a) no CPF {cpf}, doravante CONTRATADO(A), acordam o seguinte:', '',

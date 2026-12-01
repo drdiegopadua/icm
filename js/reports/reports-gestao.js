@@ -117,6 +117,28 @@
     }
   });
 
+  // Declaração de tempo de serviço: sai direto da ficha do colaborador (aba Tempo de serviço)
+  ICM.reports.register('equipe_declaracao', {
+    title: 'Declaração de tempo de serviço',
+    steps: ['Lendo o histórico do colaborador', 'Somando os períodos', 'Montando a declaração'],
+    build: async ({ id }) => {
+      const { sec, head, table, signs } = h();
+      const p = await api().equipe.get(id);
+      if (!p) throw new Error('Colaborador não encontrado.');
+      const t = api().equipe.tempoServico(p);
+      if (t.incompleto) throw new Error(`Informe a data de desligamento de ${p.nome} antes de emitir a declaração.`);
+      const ext = `${t.anos} ano(s), ${t.meses} mês(es) e ${t.dias} dia(s)`;
+      const cpf = p.cpf ? `, portador(a) do CPF ${U().maskCPF(p.cpf)},` : '';
+      const fimTexto = x => x.atual ? `Até ${U().fmtDate(hoje())}` : U().fmtDate(x.fim);
+      let html = head('Declaração de Tempo de Serviço', `${p.nome} — emitida em ${U().fmtDate(hoje())}`);
+      html += sec(`<p style="font-size:12.5px;line-height:1.6">Declaramos, para os devidos fins, que <b>${esc(p.nome)}</b>${cpf} prestou serviços ao Instituto das Montanhas, nas funções e períodos abaixo, totalizando <b>${esc(ext)}</b> de tempo de serviço.</p>`);
+      html += sec(table([{ t: 'Função' }, { t: 'Vínculo' }, { t: 'Início' }, { t: 'Término' }], t.lista.map(x => [x.cargo || '—', ICM.C.VINCULOS[x.vinculo] || x.vinculo || '—', U().fmtDate(x.inicio), fimTexto(x)])));
+      html += sec(`<p style="font-size:11px;color:#3a4669">O tempo é contado em dias corridos, de data a data. Quando há mais de um período, os que se sobrepõem são contados uma única vez.</p>`);
+      html += signs('Recursos humanos', 'Direção');
+      return { title: `Declaração — ${p.nome}`, html, file: `declaracao-tempo-servico-${p.id}` };
+    }
+  });
+
   // ---------------- Comprovante de assinatura digital ----------------
   ICM.reports.register('assinatura_comprovante', {
     title: 'Comprovante de assinatura',

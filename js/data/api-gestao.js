@@ -82,10 +82,37 @@
     if (p.status === 'ativo' && !(p.documentos || []).some(d => d.tipo === 'antecedentes')) out.push({ nivel: 'danger', txt: 'Sem certidão de antecedentes criminais (obrigatória para trabalhar com crianças)' });
     return out;
   }
+  // Tempo de serviço: períodos do cadastro (o atual, da admissão até o desligamento — ou hoje, se ativo —, e os anteriores).
+  // Períodos que se sobrepõem são contados uma vez só. Sem data de desligamento, o período fica "incompleto".
+  function periodosDe(p) {
+    const atual = { id: 'atual', inicio: p.admissao || (p.contrato || {}).inicio || '', fim: p.status === 'ativo' ? u().today() : (p.desligamento || ''), cargo: p.cargo, vinculo: p.vinculo, atual: true };
+    return [...(p.periodos || []).map(x => ({ ...x, atual: false })), atual].filter(x => x.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  }
+  // Anos, meses e dias corridos entre duas datas (inclusive a data final)
+  function ymdEntre(a, b) {
+    const A = u().parseD(a), B = u().parseD(b); B.setDate(B.getDate() + 1);
+    let anos = B.getFullYear() - A.getFullYear(), meses = B.getMonth() - A.getMonth(), dias = B.getDate() - A.getDate();
+    if (dias < 0) { meses--; dias += new Date(B.getFullYear(), B.getMonth(), 0).getDate(); }
+    if (meses < 0) { anos--; meses += 12; }
+    return { anos, meses, dias };
+  }
+  function tempoServico(p) {
+    const lista = periodosDe(p);
+    const incompleto = lista.some(x => !x.fim);
+    const completos = lista.filter(x => x.fim);
+    const mesclados = [];
+    completos.forEach(x => { const ult = mesclados[mesclados.length - 1]; if (ult && x.inicio <= ult.fim) { if (x.fim > ult.fim) ult.fim = x.fim; } else mesclados.push({ inicio: x.inicio, fim: x.fim }); });
+    let anos = 0, meses = 0, dias = 0;
+    mesclados.forEach(x => { const t = ymdEntre(x.inicio, x.fim); anos += t.anos; meses += t.meses; dias += t.dias; });
+    meses += Math.floor(dias / 30); dias %= 30;
+    anos += Math.floor(meses / 12); meses %= 12;
+    return { lista, incompleto, anos, meses, dias };
+  }
+
   // Remuneração e conta bancária: só a direção vê
   const semSalario = p => can('equipe.salarios') ? p : { ...p, contrato: { ...(p.contrato || {}), remuneracao: null }, banco: null, _bancoRestrito: true };
   const equipe = {
-    alertasPessoa,
+    alertasPessoa, tempoServico,
     async list() {
       need('equipe.gerir');
       return (await S().list('equipe')).map(p => ({ ...semSalario(p), alertas: alertasPessoa(p), horas_capacitacao: (p.capacitacoes || []).reduce((s, c) => s + Number(c.carga || 0), 0) })).sort((a, b) => a.nome.localeCompare(b.nome));

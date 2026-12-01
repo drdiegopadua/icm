@@ -62,7 +62,7 @@
         <div class="meta mt-2"><span>${I('award', 15)} ${esc(p.cargo)}</span><span>${I('key', 15)} ${esc(ICM.C.VINCULOS[p.vinculo] || '')}</span><span>${I('calendar', 15)} desde ${esc(fmtDate(p.admissao))}</span></div>
         <div class="row wrap mt-2">${p.alertas.map(a => `<span class="badge ${a.nivel}">${esc(a.txt)}</span>`).join('') || ui().badge('Documentação em dia', 'ok', true)}</div></div>
         <div class="row wrap"><button class="btn" data-edit>${I('edit', 18)} Editar</button></div></div></div>
-      <div class="tabs mb-4">${[['dados', 'Dados e contrato', 'user'], ['docs', 'Documentos', 'fileText'], ['caps', 'Capacitações', 'award'], ['escala', 'Escala', 'clock']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
+      <div class="tabs mb-4">${[['dados', 'Dados e contrato', 'user'], ['docs', 'Documentos', 'fileText'], ['caps', 'Capacitações', 'award'], ['escala', 'Escala', 'clock'], ['tempo', 'Tempo de serviço', 'history']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
       <div data-panel></div></div>`;
     const panel = el.querySelector('[data-panel]');
     const salvar = async (patch, msg) => { await ui().run(() => ICM.api.equipe.save({ ...p, ...patch }), msg); location.hash = `#/equipe/${p.id}?tab=${cur}`; ICM.app.reload(); };
@@ -141,6 +141,30 @@
         });
         panel.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => salvar({ capacitacoes: p.capacitacoes.filter(x => x.id !== b.dataset.rm) }, 'Removida')));
       },
+      tempo() {
+        const t = ICM.api.equipe.tempoServico(p);
+        const lista = t.lista;
+        const tipo = v => ICM.C.VINCULOS[v] || v || '—';
+        panel.innerHTML = `<div class="card tab-panel"><div class="card-head"><div><div class="card-title">Tempo de serviço</div><div class="card-sub">Soma dos períodos no Instituto, contando uma única vez o que se sobrepõe</div></div>
+            <div class="row wrap"><button class="btn btn-sm" data-add>${I('plus', 14)} Período anterior</button><button class="btn btn-sm btn-primary" data-decl>${I('fileText', 14)} Declaração</button></div></div>
+          ${t.incompleto ? `<div class="sens-lock mb-4">${I('alert', 16)} Falta a data de desligamento. Edite o colaborador e informe a data para fechar o tempo de serviço.</div>` : ''}
+          <p class="bold mb-4" style="font-size:18px">${t.anos} ano(s), ${t.meses} mês(es) e ${t.dias} dia(s)</p>
+          ${lista.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Função</th><th>Vínculo</th><th>Início</th><th>Término</th><th></th></tr></thead><tbody>
+            ${lista.map(x => `<tr><td class="bold">${esc(x.cargo || '—')}</td><td class="small">${esc(tipo(x.vinculo))}</td><td class="small">${esc(fmtDate(x.inicio))}</td>
+              <td class="small">${x.atual ? (p.status === 'ativo' ? ui().badge('Em andamento', 'ok', true) : (x.fim ? esc(fmtDate(x.fim)) : ui().badge('Informar desligamento', 'danger', true))) : esc(fmtDate(x.fim))}</td>
+              <td>${x.atual ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-rm="${esc(x.id)}" aria-label="Remover">${I('trash', 14)}</button>`}</td></tr>`).join('')}
+          </tbody></table></div>` : ui().empty('Nenhum período registrado', 'history')}
+          <div class="xs muted mt-4">O período atual vem da admissão e da situação do cadastro. Períodos anteriores (outros contratos ou saídas e retornos) são cadastrados aqui.</div></div>`;
+        panel.querySelector('[data-add]').addEventListener('click', () => {
+          const m = ui().modal({ title: 'Período anterior de serviço', size: 'sm', body: `<form class="col">${ui().field({ name: 'inicio', label: 'Início', type: 'date', required: true })}${ui().field({ name: 'fim', label: 'Término', type: 'date', required: true })}${ui().field({ name: 'cargo', label: 'Função / cargo', value: p.cargo })}${ui().field({ name: 'vinculo', label: 'Vínculo', type: 'select', value: p.vinculo, options: Object.entries(ICM.C.VINCULOS) })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Registrar</button>` });
+          m.$('[data-ok]').addEventListener('click', async () => { const d = ICM.util.formData(m.$('form')); if (!d.inicio || !d.fim) return ui().toast('Informe o início e o término.', 'warn'); if (d.fim < d.inicio) return ui().toast('O término é anterior ao início.', 'warn'); m.close(); await salvar({ periodos: (p.periodos || []).concat([{ id: ICM.util.uid('per_'), ...d }]) }, 'Período registrado'); });
+        });
+        panel.querySelector('[data-decl]').addEventListener('click', () => ICM.reports.generate('equipe_declaracao', { id: p.id }));
+        panel.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
+          if (!(await ui().confirm({ title: 'Remover período', text: 'O período anterior será removido do tempo de serviço.', ok: 'Remover', danger: true }))) return;
+          await salvar({ periodos: (p.periodos || []).filter(x => x.id !== b.dataset.rm) }, 'Período removido');
+        }));
+      },
       escala() {
         panel.innerHTML = `<div class="card tab-panel"><div class="card-head"><div><div class="card-title">Escala de trabalho</div><div class="card-sub">Turnos fixos semanais${p.usuario_id ? ' — as aulas das turmas do professor entram automaticamente na escala da equipe' : ''}</div></div><button class="btn btn-sm btn-primary" data-add>${I('plus', 14)} Turno</button></div>
           ${(p.escala || []).length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Dia</th><th>Horário</th><th>Local</th><th>Atividade</th><th></th></tr></thead><tbody>${[...p.escala].sort((a, b) => a.dia - b.dia).map(x => `<tr><td class="bold">${DIAS[x.dia]}</td><td>${esc(x.inicio)}–${esc(x.fim)}</td><td class="small">${esc(x.local || '')}</td><td class="small">${esc(x.atividade || '')}</td><td><button class="btn btn-icon btn-sm btn-ghost" data-rm="${esc(x.id)}" aria-label="Remover">${I('trash', 14)}</button></td></tr>`).join('')}</tbody></table></div>` : ui().empty('Sem turnos cadastrados', 'clock')}</div>`;
@@ -189,7 +213,7 @@
         ${F({ name: 'telefone', label: 'Telefone', value: p.telefone })}${F({ name: 'email', label: 'E-mail', type: 'email', value: p.email })}${F({ name: 'usuario_id', label: 'Login no sistema', type: 'select', value: p.usuario_id, options: [['', 'Sem acesso'], ...users.map(u => [u.id, `${u.nome} (${u.email})`])] })}
         ${F({ name: 'admissao', label: 'Admissão', type: 'date', value: p.admissao || ICM.util.today() })}${F({ name: 'contrato.fim', label: 'Término do contrato', type: 'date', value: c.fim, hint: 'Em branco = indeterminado' })}${F({ name: 'contrato.carga_semanal', label: 'Carga semanal (h)', type: 'number', value: c.carga_semanal })}
         ${ICM.auth.can('equipe.salarios') ? F({ name: 'contrato.remuneracao', label: 'Remuneração mensal (R$)', type: 'money', value: c.remuneracao, attrs: 'step="0.01"' }) : ''}
-        ${F({ name: 'status', label: 'Situação', type: 'select', value: p.status || 'ativo', options: [['ativo', 'Ativo'], ['desligado', 'Desligado']] })}
+        ${F({ name: 'status', label: 'Situação', type: 'select', value: p.status || 'ativo', options: [['ativo', 'Ativo'], ['desligado', 'Desligado']] })}${F({ name: 'desligamento', label: 'Data de desligamento', type: 'date', value: p.desligamento, hint: 'Obrigatória quando desligado (fecha o tempo de serviço)' })}
         <div class="field span-all"><span class="label">Atua nos projetos</span><div class="row wrap">${projetos.map(x => `<label class="check"><input type="checkbox" name="projeto_ids" value="${esc(x.id)}" data-multi ${(p.projeto_ids || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nome)}</label>`).join('')}</div></div>
       </form>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 18)} Salvar</button>`

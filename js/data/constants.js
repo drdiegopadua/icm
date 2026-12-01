@@ -206,8 +206,17 @@
         'CLÁUSULA 11ª – VIGÊNCIA. Este contrato vigora de {inicio} até {termino}, podendo ser renovado por termo aditivo escrito.', '',
         'CLÁUSULA 12ª – RESCISÃO. Qualquer das partes pode rescindir este contrato mediante aviso prévio de 30 (trinta) dias. A inexecução grave das obrigações autoriza a rescisão imediata, por notificação escrita, com pagamento apenas das entregas já concluídas.', '',
         'CLÁUSULA 13ª – TRIBUTOS. O(A) CONTRATADO(A) é responsável pelos seus tributos e obrigações previdenciárias, como MEI ou pessoa jurídica.', '',
-        'CLÁUSULA 14ª – FORO. Fica eleito o foro da comarca do domicílio do CONTRATANTE para dirimir dúvidas deste contrato.', '',
-        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.', 'Data: {data}'
+        'CLÁUSULA 14ª – USO DE IMAGEM. O(A) CONTRATADO(A) autoriza o CONTRATANTE a usar sua imagem, voz e nome em fotografias, vídeos e materiais institucionais (site, redes sociais, relatórios e prestação de contas), sem ônus, durante a vigência deste contrato e pelo prazo de 5 (cinco) anos após seu término. Fica vedado o uso comercial e qualquer uso que exponha o(a) CONTRATADO(A) a situação vexatória. A autorização pode ser revogada, por escrito, para usos futuros.', '',
+        'CLÁUSULA 15ª – MATERIAIS. Planos de aula, relatórios, registros de presença e fotografias produzidos na prestação do serviço pertencem ao CONTRATANTE, que pode usá-los para prestação de contas e divulgação institucional.', '',
+        'CLÁUSULA 16ª – SUBSTITUIÇÃO VEDADA. O serviço é pessoal. Não é permitido transferi-lo ou subcontratá-lo a terceiros sem autorização prévia e por escrito do CONTRATANTE.', '',
+        'CLÁUSULA 17ª – RESPONSABILIDADE POR DANOS. O(A) CONTRATADO(A) responde pelos danos que causar, por culpa ou dolo, a alunos, materiais ou equipamentos do CONTRATANTE durante a prestação do serviço.', '',
+        'CLÁUSULA 18ª – ANTECEDENTES CRIMINAIS. O(A) CONTRATADO(A) apresentará certidão de antecedentes criminais atualizada antes do início das atividades e se compromete a comunicar qualquer fato que altere essa situação.', '',
+        'CLÁUSULA 19ª – CÓDIGO DE CONDUTA. O(A) CONTRATADO(A) declara ciência e concordância com as regras internas do CONTRATANTE, inclusive quanto à comunicação com alunos e famílias pelos canais oficiais.', '',
+        'CLÁUSULA 20ª – EVENTOS CANCELADOS. Se um evento for cancelado pelo CONTRATANTE, as entregas já realizadas continuam sendo remuneradas, e a participação no evento cancelado não gera pagamento.', '',
+        'CLÁUSULA 21ª – DADOS PESSOAIS. O CONTRATANTE é o controlador dos dados pessoais tratados neste contrato, e o(a) CONTRATADO(A) atua como operador, nos termos da Lei nº 13.709/2018 (LGPD), devendo usá-los somente para a finalidade do serviço.', '',
+        'CLÁUSULA 22ª – FORO. Fica eleito o foro da comarca do domicílio do CONTRATANTE para dirimir dúvidas deste contrato.', '',
+        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.', 'Data: {data}', '',
+        'Testemunhas:', '1) Nome: ______________________ CPF: ______________', '2) Nome: ______________________ CPF: ______________'
       ].join('\n') },
       { id: 'mod_pj', nome: 'Prestação de serviços (PJ / MEI)', vinculos: ['pj'], texto: [
         'CONTRATO DE PRESTAÇÃO DE SERVIÇOS', '',

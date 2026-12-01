@@ -187,22 +187,24 @@
         'CONTRATO DE PRESTAÇÃO DE SERVIÇOS', '',
         'Pelo presente instrumento, o {instituicao}, doravante CONTRATANTE, e {nome}, inscrito(a) no CPF {cpf}, doravante CONTRATADO(A), acordam o seguinte:', '',
         '1. Objeto: prestação de serviços como {cargo}, nas atividades dos projetos: {projetos}.',
-        '2. Jornada: {carga} semanais, em dias e horários ajustados com a coordenação.',
+        '2. Autonomia: o(a) CONTRATADO(A) executa os serviços com autonomia técnica, sem subordinação hierárquica e sem vínculo empregatício com o CONTRATANTE, organizando o próprio tempo dentro da carga combinada de {carga} semanais.',
         '3. Vigência: de {inicio} até {termino}.',
-        '4. Remuneração: {remuneracao} por mês, pagos mediante nota fiscal ou recibo do(a) CONTRATADO(A).',
-        '5. Obrigações: executar as atividades com zelo, cumprir as regras de proteção à criança e ao adolescente e manter sigilo sobre os dados dos alunos.',
-        '6. Encerramento: qualquer das partes pode encerrar este contrato mediante aviso prévio de 30 dias.', '',
-        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.'
+        '4. Remuneração: {remuneracao} por mês, pagos no prazo combinado, mediante nota fiscal ou recibo emitido pelo(a) CONTRATADO(A).',
+        '5. Obrigações: executar as atividades com zelo, cumprir as regras de proteção à criança e ao adolescente e manter sigilo sobre os dados dos alunos e das famílias, nos termos da LGPD.',
+        '6. Encerramento: qualquer das partes pode encerrar este contrato mediante aviso prévio de 30 dias.',
+        '7. Foro: fica eleito o foro da comarca do domicílio do CONTRATANTE para dirimir dúvidas deste contrato.', '',
+        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.', 'Data: {data}'
       ].join('\n') },
       { id: 'mod_clt', nome: 'Contrato de trabalho (CLT)', vinculos: ['clt'], texto: [
         'CONTRATO DE TRABALHO', '',
         'Entre o {instituicao}, doravante EMPREGADOR, e {nome}, inscrito(a) no CPF {cpf}, doravante EMPREGADO(A), é celebrado este contrato de trabalho, regido pela Consolidação das Leis do Trabalho (CLT).', '',
         '1. Função: {cargo}, nas atividades dos projetos: {projetos}.',
-        '2. Jornada: {carga} semanais.',
+        '2. Jornada: {carga} semanais, em horário fixado pela coordenação, respeitados os limites legais.',
         '3. Vigência: de {inicio} até {termino}.',
-        '4. Remuneração: {remuneracao} por mês.',
-        '5. Demais condições: as previstas na legislação trabalhista e nas normas internas do Instituto.', '',
-        'Por estarem de acordo, assinam este contrato.'
+        '4. Remuneração: {remuneracao} por mês, paga conforme a legislação e as normas internas do EMPREGADOR.',
+        '5. Demais direitos e deveres: férias, 13º salário e demais direitos previstos na CLT, além das normas internas do Instituto.',
+        '6. Sigilo: manter sigilo sobre os dados dos alunos e das famílias, nos termos da LGPD.', '',
+        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.', 'Data: {data}'
       ].join('\n') }
     ],
 

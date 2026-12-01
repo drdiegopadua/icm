@@ -130,7 +130,15 @@
       const r = await S().update('voluntarios', id, { horas: (v.horas || []).concat([{ id: u().uid('hv_'), ...h, horas: Number(h.horas) }]) });
       await audit('editar', 'voluntarios', id, `${h.horas}h registradas — ${v.nome}`); return r;
     },
-    async removeHoras(id, hid) { need('voluntarios.gerir'); const v = await S().get('voluntarios', id); return S().update('voluntarios', id, { horas: (v.horas || []).filter(h => h.id !== hid) }); }
+    async removeHoras(id, hid) { need('voluntarios.gerir'); const v = await S().get('voluntarios', id); return S().update('voluntarios', id, { horas: (v.horas || []).filter(h => h.id !== hid) }); },
+    // Cópia do termo de adesão impresso e assinado (foto ou PDF), anexada ao cadastro
+    async anexarTermo(id, file) {
+      need('voluntarios.gerir');
+      const c = await u().lerCopiaAssinada(file);
+      const v = await S().get('voluntarios', id); if (!v) throw new Error('Voluntário não encontrado.');
+      const x = await S().update('voluntarios', id, { termo_assinado: true, termo_assinado_em: u().today(), termo_arquivo: { ...c, anexado_em: new Date().toISOString(), anexado_por: me().nome } });
+      await audit('anexar', 'voluntarios', id, `Termo de adesão assinado anexado — ${v.nome}`); return x;
+    }
   };
 
   // ================= Certificados =================

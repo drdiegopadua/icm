@@ -89,6 +89,15 @@
     },
     async removeHoras(id, hid) { need('bolsas.gerir'); const b = await S().get('bolsistas', id); return S().update('bolsistas', id, { atividades: (b.atividades || []).filter(h => h.id !== hid) }); },
 
+    // Cópia do termo de compromisso impresso e assinado (foto ou PDF), anexada ao vínculo
+    async anexarTermo(id, file) {
+      need('bolsas.gerir');
+      const c = await u().lerCopiaAssinada(file);
+      const b = await S().get('bolsistas', id); if (!b) throw new Error('Vínculo não encontrado.');
+      const x = await S().update('bolsistas', id, { termo_assinado: true, termo_arquivo: { ...c, anexado_em: new Date().toISOString(), anexado_por: me().nome } });
+      await audit('anexar', 'bolsistas', id, `Termo de compromisso assinado anexado — ${b.nome}`); return x;
+    },
+
     situacao: async (id, ym) => situacao(await S().get('bolsistas', id), ym),
 
     async pagamentos({ bolsista_id, ym } = {}) {

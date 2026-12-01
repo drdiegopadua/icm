@@ -122,9 +122,22 @@
   }
   function maskCPF(cpf) { const c = String(cpf || '').replace(/\D/g, ''); return c.length === 11 ? `***.${c.slice(3, 6)}.${c.slice(6, 9)}-**` : '—'; }
 
+  // Foto (JPG, PNG, WEBP, reduzida) ou PDF de um termo impresso e assinado. Sobe ao sistema como está.
+  async function lerCopiaAssinada(file) {
+    if (!file) throw new Error('Selecione o arquivo.');
+    if (/^image\/(jpeg|png|webp)$/.test(file.type)) return { data: await compressImage(file, 1600, .82), mime: 'image/jpeg', nome: file.name };
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      const lim = ICM.store && ICM.store.modo === 'supabase' ? 10 : 2;
+      if (file.size > lim * 1024 * 1024) throw new Error(`PDF acima de ${lim} MB. Reduza o arquivo ou fotografe o termo.`);
+      const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+      return { data, mime: 'application/pdf', nome: file.name };
+    }
+    throw new Error('Envie uma foto (JPG, PNG) ou um PDF do termo assinado.');
+  }
+
   ICM.util = {
     esc, uid, parseD, iso, today, fmtDate, fmtDateLong, fmtDateShort, fmtMonth, age, addDays, money, num, pct,
-    initials, hoursBetween, colorFor, avatar, debounce, sleep, formData, getPath, setPath, compressImage, sha256,
+    initials, hoursBetween, colorFor, avatar, debounce, sleep, formData, getPath, setPath, compressImage, lerCopiaAssinada, sha256,
     cpfValido, maskCPF, projetosEvento, moneyField, parseMoney, maskMoney, MESES, MESES_C, DIAS, DIAS_C
   };
 })();

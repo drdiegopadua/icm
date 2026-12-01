@@ -144,7 +144,7 @@
         <div class="grow"><h1 class="page-title" style="font-size:28px">${esc(b.nome)}</h1>
           <div class="meta mt-2"><span>${I(T.icon || 'award', 15)} ${esc(T.nome || b.tipo)}</span><span>${I('wallet', 15)} ${money(b.valor_mensal)}/mês</span><span>${I('calendar', 15)} ${esc(vigencia(b))}</span>${b.carga_semanal ? `<span>${I('clock', 15)} ${num(b.carga_semanal, 1)}h/semana</span>` : ''}</div>
           <div class="row wrap mt-2">${statusBadge(b.status)}${b.termo_assinado ? ui().badge('Termo assinado', 'ok') : ui().badge('Termo pendente', 'danger')}${s ? reqHtml(s) : ''}</div></div>
-        <div class="row wrap"><button class="btn" data-termo>${I('fileText', 18)} Termo de compromisso</button><button class="btn" data-edit>${I('edit', 18)} Editar</button>${b.status !== 'encerrado' ? `<button class="btn" data-encerrar>${I('x', 18)} Encerrar vínculo</button>` : ''}<button class="btn btn-primary" data-horas>${I('plus', 18)} Lançar horas</button></div></div></div>
+        <div class="row wrap"><button class="btn" data-termo>${I('fileText', 18)} Termo de compromisso</button>${ICM.auth.can('bolsas.gerir') ? `<button class="btn" data-anx-termo>${I('upload', 18)} ${b.termo_arquivo ? 'Trocar termo assinado' : 'Anexar termo assinado'}</button>` : ''}${b.termo_arquivo ? `<button class="btn" data-ver-termo>${I('eye', 18)} Ver termo assinado</button>` : ''}<button class="btn" data-edit>${I('edit', 18)} Editar</button>${b.status !== 'encerrado' ? `<button class="btn" data-encerrar>${I('x', 18)} Encerrar vínculo</button>` : ''}<button class="btn btn-primary" data-horas>${I('plus', 18)} Lançar horas</button></div></div></div>
       <div class="grid grid-2">
         <div class="card"><div class="section-title">${I('user', 18)} Vínculo</div>${ui().kv([
           ['Tipo', T.nome || b.tipo], ['Aluno(a) cadastrado(a)', b.aluno_id ? 'Sim' : 'Não'], ['CPF', b.cpf ? ICM.util.maskCPF(b.cpf) : ''], ['Nascimento', b.nascimento ? `${fmtDate(b.nascimento)} (${ICM.util.age(b.nascimento)} anos)` : ''], ['Telefone', b.telefone], ['Responsável', b.responsavel],
@@ -161,6 +161,12 @@
         </div></div></div>`;
     const on = (sel, fn) => { const x = el.querySelector(sel); if (x) x.addEventListener('click', fn); };
     on('[data-termo]', () => ICM.reports.generate('bolsa_termo', { bolsista_id: b.id }));
+    on('[data-ver-termo]', () => ICM.autViagem.abrir(b.termo_arquivo));
+    on('[data-anx-termo]', () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/jpeg,image/png,image/webp';
+      inp.addEventListener('change', () => { const f = inp.files[0]; if (!f) return; ui().run(() => ICM.api.bolsas.anexarTermo(b.id, f), 'Termo assinado anexado').then(() => ICM.app.reload()).catch(() => { }); });
+      inp.click();
+    });
     on('[data-edit]', () => form(b));
     el.querySelectorAll('[data-rec]').forEach(x => x.addEventListener('click', () => ICM.reports.generate('bolsa_recibo', { pagamento_id: x.dataset.rec })));
     on('[data-encerrar]', () => {

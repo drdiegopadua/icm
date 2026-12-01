@@ -582,6 +582,23 @@
         }
         await audit('devolver', 'emprestimos', id, `${e.numero}: ${status === 'extraviado' ? 'extraviado' : 'devolvido'} (${estado_devolucao})`);
         return r;
+      },
+      // Termo impresso e assinado (foto ou PDF) anexado ao próprio empréstimo; trocar o arquivo substitui o anterior
+      async anexarTermo(id, file) {
+        need('patrimonio.emprestar');
+        if (!file) throw new Error('Selecione o arquivo.');
+        let data, mime;
+        if (/^image\/(jpeg|png|webp)$/.test(file.type)) { data = await u().compressImage(file, 1600, .82); mime = 'image/jpeg'; }
+        else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+          const lim = S().modo === 'supabase' ? 10 : 2;
+          if (file.size > lim * 1024 * 1024) throw new Error(`PDF acima de ${lim} MB. Reduza o arquivo ou fotografe o termo.`);
+          data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+          mime = 'application/pdf';
+        } else throw new Error('Envie uma foto (JPG, PNG) ou um PDF do termo assinado.');
+        const e = await S().get('emprestimos', id); if (!e) throw new Error('Empréstimo não encontrado.');
+        const r = await S().update('emprestimos', id, { termo_assinado: true, termo_arquivo: { nome: file.name, mime, data, anexado_em: new Date().toISOString(), anexado_por: me().nome } });
+        await audit('anexar', 'emprestimos', id, `Termo assinado anexado: ${e.numero}`);
+        return r;
       }
     },
 

@@ -157,9 +157,10 @@
         <td>${e.tipo_tomador === 'aluno' ? `<a href="#/alunos/${esc(e.aluno_id)}"><b>${esc(e.tomador)}</b></a>` : `<b>${esc(e.tomador)}</b>`}<div class="xs muted">${esc(ICM.C.TIPOS_TOMADOR[e.tipo_tomador])}${e.responsavel ? ' · resp.: ' + esc(e.responsavel) : ''}</div></td>
         <td class="small">${esc(fmtDate(e.data_saida))}</td>
         <td class="small">${e.data_devolucao ? esc(fmtDate(e.data_devolucao)) : `prev. ${esc(fmtDate(e.previsao_devolucao))}`}</td>
-        <td>${empStatus(e)}${e.termo_assinado ? '' : `<div class="xs" style="color:var(--danger)">Termo não assinado</div>`}</td>
+        <td>${empStatus(e)}${e.termo_arquivo ? `<div class="xs" style="color:var(--ok)">${I('check', 12)} Termo assinado anexado</div>` : e.termo_assinado ? '' : `<div class="xs" style="color:var(--danger)">Termo não assinado</div>`}</td>
         <td style="text-align:right;white-space:nowrap">
           <button class="btn btn-sm btn-ghost" data-termo="${esc(e.id)}" title="Termo de empréstimo">${I('fileText', 15)} Termo</button>
+          ${pode ? (e.termo_arquivo ? `<button class="btn btn-sm btn-ghost" data-ver-termo="${esc(e.id)}" title="Abrir o termo assinado">${I('eye', 15)} Ver assinado</button><button class="btn btn-sm btn-ghost" data-anx-termo="${esc(e.id)}" title="Trocar o arquivo do termo assinado">${I('upload', 15)} Trocar</button>` : `<button class="btn btn-sm btn-ghost" data-anx-termo="${esc(e.id)}" title="Anexar a foto ou o PDF do termo impresso e assinado">${I('upload', 15)} Anexar termo assinado</button>`) : ''}
           ${e.tipo_tomador === 'aluno' && e.status === 'ativo' && !e.termo_assinado && ICM.auth.can('assinaturas.solicitar') ? `<button class="btn btn-sm btn-wa" data-assemp="${esc(e.id)}" title="Enviar o termo para o responsável assinar pelo celular">${ICM.waIcon ? ICM.waIcon(15) : ''} Assinar</button>` : ''}
           ${e.status !== 'ativo' ? `<button class="btn btn-sm btn-ghost" data-recibo="${esc(e.id)}" title="Termo de devolução">${I('clipboardCheck', 15)} Recebimento</button>` : pode ? `<button class="btn btn-sm" data-dev="${esc(e.id)}">${I('upload', 15)} Devolver</button>` : ''}
         </td></tr>`).join('')}
@@ -169,6 +170,12 @@
     root.querySelectorAll('[data-termo]').forEach(b => b.addEventListener('click', () => ICM.reports.generate('termo_emprestimo', { emprestimo_id: b.dataset.termo })));
     root.querySelectorAll('[data-assemp]').forEach(b => b.addEventListener('click', async () => { const emp = (await ICM.api.emprestimos.list()).find(x => x.id === b.dataset.assemp); if (emp) await ICM.pages._assinarEmprestimo(emp).catch(() => { }); }));
     root.querySelectorAll('[data-recibo]').forEach(b => b.addEventListener('click', () => ICM.reports.generate('termo_devolucao', { emprestimo_id: b.dataset.recibo })));
+    root.querySelectorAll('[data-ver-termo]').forEach(b => b.addEventListener('click', async () => { const emp = await ICM.api.emprestimos.get(b.dataset.verTermo); ICM.autViagem.abrir(emp && emp.termo_arquivo); }));
+    root.querySelectorAll('[data-anx-termo]').forEach(b => b.addEventListener('click', () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/jpeg,image/png,image/webp';
+      inp.addEventListener('change', () => { const f = inp.files[0]; if (!f) return; ui().run(() => ICM.api.emprestimos.anexarTermo(b.dataset.anxTermo, f), 'Termo assinado anexado').then(() => after ? after() : ICM.app.reload()).catch(() => { }); });
+      inp.click();
+    }));
     root.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => devolverModal(b.dataset.dev, after)));
   }
 
@@ -261,7 +268,7 @@
           ${F({ name: 'terceiro.telefone', label: 'Telefone' })}
           ${F({ name: 'terceiro.endereco', label: 'Endereço' })}
         </div>
-        ${F({ name: 'termo_assinado', label: 'Termo de empréstimo assinado (gerado ao salvar)', type: 'toggle', value: true, cls: 'span-all' })}
+        ${F({ name: 'termo_assinado', label: 'Termo já assinado na hora (senão, anexe a cópia assinada depois, na lista)', type: 'toggle', value: false, cls: 'span-all' })}
       </form>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 18)} Registrar e gerar termo</button>`
     });

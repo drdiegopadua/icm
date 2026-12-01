@@ -180,6 +180,32 @@
       voluntariado: 'Termo de adesão ao serviço voluntário'
     },
 
+    // Modelos de contrato da equipe. {campos} vêm do cadastro da pessoa. Ponto de partida: a direção deve revisar o texto
+    // (o cadastro salvo em Equipe → Modelos de contrato substitui estes). "vinculos" sugere o modelo ao gerar.
+    MODELOS_CONTRATO: [
+      { id: 'mod_pj', nome: 'Prestação de serviços (PJ / MEI)', vinculos: ['pj'], texto: [
+        'CONTRATO DE PRESTAÇÃO DE SERVIÇOS', '',
+        'Pelo presente instrumento, o {instituicao}, doravante CONTRATANTE, e {nome}, inscrito(a) no CPF {cpf}, doravante CONTRATADO(A), acordam o seguinte:', '',
+        '1. Objeto: prestação de serviços como {cargo}, nas atividades dos projetos: {projetos}.',
+        '2. Jornada: {carga} semanais, em dias e horários ajustados com a coordenação.',
+        '3. Vigência: de {inicio} até {termino}.',
+        '4. Remuneração: {remuneracao} por mês, pagos mediante nota fiscal ou recibo do(a) CONTRATADO(A).',
+        '5. Obrigações: executar as atividades com zelo, cumprir as regras de proteção à criança e ao adolescente e manter sigilo sobre os dados dos alunos.',
+        '6. Encerramento: qualquer das partes pode encerrar este contrato mediante aviso prévio de 30 dias.', '',
+        'Por estarem de acordo, assinam este contrato em duas vias de igual teor.'
+      ].join('\n') },
+      { id: 'mod_clt', nome: 'Contrato de trabalho (CLT)', vinculos: ['clt'], texto: [
+        'CONTRATO DE TRABALHO', '',
+        'Entre o {instituicao}, doravante EMPREGADOR, e {nome}, inscrito(a) no CPF {cpf}, doravante EMPREGADO(A), é celebrado este contrato de trabalho, regido pela Consolidação das Leis do Trabalho (CLT).', '',
+        '1. Função: {cargo}, nas atividades dos projetos: {projetos}.',
+        '2. Jornada: {carga} semanais.',
+        '3. Vigência: de {inicio} até {termino}.',
+        '4. Remuneração: {remuneracao} por mês.',
+        '5. Demais condições: as previstas na legislação trabalhista e nas normas internas do Instituto.', '',
+        'Por estarem de acordo, assinam este contrato.'
+      ].join('\n') }
+    ],
+
     // Modelos de mensagem do WhatsApp — {campos} são preenchidos automaticamente
     MODELOS_WHATSAPP: {
       falta_alerta: 'Olá, {responsavel}! Aqui é do {org}. 💙 Notamos que {aluno} teve {faltas} faltas em {mes} na turma {turma}. Está tudo bem? A presença é muito importante para o desenvolvimento dele(a). Se houver alguma dificuldade, conte com a gente!',

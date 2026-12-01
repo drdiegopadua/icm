@@ -25,7 +25,7 @@
         ${ICM.pages._stat('alert', '#ef4444', alertas.length, 'Pendências (contratos/docs)')}
       </div>
       ${alertas.length ? `<div class="card mb-4" style="box-shadow:0 0 0 2px rgba(239,68,68,.3),var(--sh-out)"><div class="card-title mb-4">${I('alert', 18)} Atenção</div>${alertas.map(a => `<a class="list-item" href="#/equipe/${esc(a.p.id)}"><span class="badge ${a.nivel}">${a.nivel === 'danger' ? 'Urgente' : 'Em breve'}</span><b>${esc(a.p.nome)}</b><span class="small grow">${esc(a.txt)}</span>${I('chevronRight', 16)}</a>`).join('')}</div>` : ''}
-      <div class="tabs mb-4">${[['pessoas', 'Colaboradores', 'users'], ['escala', 'Escala da semana', 'calendar']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
+      <div class="tabs mb-4">${[['pessoas', 'Colaboradores', 'users'], ['escala', 'Escala da semana', 'calendar'], ['modelos', 'Modelos de contrato', 'fileText']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
       <div data-panel></div></div>`;
     const panel = el.querySelector('[data-panel]');
     const R = {
@@ -36,6 +36,31 @@
             <td>${p.alertas.length ? p.alertas.map(a => `<span class="badge ${a.nivel}" title="${esc(a.txt)}">${a.nivel === 'danger' ? '!' : '⏳'}</span>`).join(' ') : ui().badge('Em dia', 'ok')}</td><td>${p.status === 'ativo' ? ui().badge('Ativo', 'ok', true) : ui().badge('Desligado', 'neutral', true)}</td></tr>`; }).join('')}
         </tbody></table></div></div>`;
         panel.querySelectorAll('tr[data-href]').forEach(tr => tr.addEventListener('click', () => { location.hash = tr.dataset.href; }));
+      },
+      async modelos() {
+        const lista = await ICM.api.equipe.modelosContrato();
+        panel.innerHTML = `<div class="card tab-panel"><div class="card-head"><div><div class="card-title">Modelos de contrato</div><div class="card-sub">Textos usados em Equipe → colaborador → Gerar contrato. Os campos entre chaves são preenchidos pelo cadastro da pessoa.</div></div><button class="btn btn-sm btn-primary" data-novo>${I('plus', 14)} Novo modelo</button></div>
+          ${lista.map(x => `<div class="list-item"><div class="grow"><b>${esc(x.nome)}</b><div class="xs muted">${(x.vinculos || []).map(v => esc(ICM.C.VINCULOS[v] || v)).join(', ') || 'Qualquer vínculo'}</div></div><button class="btn btn-sm btn-ghost" data-edit="${esc(x.id)}">${I('edit', 14)} Editar</button><button class="btn btn-icon btn-sm btn-ghost" data-rm="${esc(x.id)}" aria-label="Remover">${I('trash', 14)}</button></div>`).join('') || ui().empty('Nenhum modelo cadastrado', 'fileText')}
+          <div class="xs muted mt-4">Campos disponíveis: {nome} {cpf} {cargo} {vinculo} {projetos} {inicio} {termino} {carga} {remuneracao} {data} {instituicao}</div></div>`;
+        const salvarLista = async nl => { await ui().run(() => ICM.api.equipe.salvarModelosContrato(nl), 'Modelos salvos'); R.modelos(); };
+        const editor = x => {
+          const m = ui().modal({ title: x ? 'Editar modelo' : 'Novo modelo de contrato', size: 'wide', body: `<form class="col">${ui().field({ name: 'nome', label: 'Nome do modelo', value: x && x.nome, required: true })}
+            <div class="field"><span class="label">Vínculos sugeridos (opcional)</span><div class="row wrap">${Object.entries(ICM.C.VINCULOS).map(([k, v]) => `<label class="check"><input type="checkbox" name="vinculos" value="${k}" data-multi ${x && (x.vinculos || []).includes(k) ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</div></div>
+            ${ui().field({ name: 'texto', label: 'Texto do contrato', type: 'textarea', rows: 16, value: x ? x.texto : '' })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 16)} Salvar</button>` });
+          m.$('[data-ok]').addEventListener('click', async () => {
+            const d = ICM.util.formData(m.$('form'));
+            if (!d.nome || !d.texto) return ui().toast('Informe o nome e o texto.', 'warn');
+            const item = { id: x ? x.id : ICM.util.uid('mod_'), nome: d.nome, texto: d.texto, vinculos: [].concat(d.vinculos || []) };
+            const nl = x ? lista.map(y => y.id === x.id ? item : y) : lista.concat([item]);
+            m.close(); await salvarLista(nl);
+          });
+        };
+        panel.querySelector('[data-novo]').addEventListener('click', () => editor(null));
+        panel.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => editor(lista.find(x => x.id === b.dataset.edit))));
+        panel.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
+          if (!(await ui().confirm({ title: 'Remover modelo', text: 'O modelo sai da lista. Contratos já gerados não mudam.', ok: 'Remover', danger: true }))) return;
+          await salvarLista(lista.filter(x => x.id !== b.dataset.rm));
+        }));
       },
       async escala() {
         const esc2 = await ICM.api.equipe.escalaSemana();
@@ -71,7 +96,7 @@
       dados() {
         panel.innerHTML = `<div class="grid grid-2 tab-panel"><div class="card"><div class="section-title">${I('user', 18)} Dados pessoais</div>${ui().kv([['CPF', p.cpf ? ICM.util.maskCPF(p.cpf) : ''], ['Nascimento', fmtDate(p.nascimento)], ['Telefone', p.telefone], ['E-mail', p.email], ['Login no sistema', (users.find(u => u.id === p.usuario_id) || {}).email || 'Sem acesso']])}</div>
           <div class="card"><div class="section-title">${I('fileText', 18)} Contrato</div>${ui().kv([['Vínculo', ICM.C.VINCULOS[p.vinculo]], ['Início', fmtDate(c.inicio)], ['Término', c.fim ? fmtDate(c.fim) : 'Indeterminado'], ['Carga semanal', c.carga_semanal ? c.carga_semanal + ' horas' : ''], ['Remuneração', c.remuneracao != null ? money(c.remuneracao) : (ICM.auth.can('equipe.salarios') ? '' : 'Restrito à direção')], ['Projetos', (p.projeto_ids || []).map(id => (projetos.find(x => x.id === id) || {}).nome).join(', ')]])}
-            ${c.fim ? `<div class="row mt-4"><button class="btn btn-sm" data-renova>${I('refresh', 14)} Renovar contrato</button></div>` : ''}</div>
+            ${c.fim ? `<div class="row mt-4"><button class="btn btn-sm" data-renova>${I('refresh', 14)} Renovar contrato</button></div>` : ''}${ICM.auth.can('equipe.salarios') ? `<div class="row mt-4"><button class="btn btn-sm" data-gera-contrato>${I('fileText', 14)} Gerar contrato</button></div>` : ''}</div>
           <div class="card span-all"><div class="card-head"><div class="section-title" style="margin:0">${I('wallet', 18)} Conta para pagamento</div>${ICM.auth.can('equipe.salarios') ? `<button class="btn btn-sm" data-banco>${I('edit', 14)} ${p.banco ? 'Editar' : 'Cadastrar'} conta</button>` : ''}</div>
             ${p._bancoRestrito ? `<div class="sens-lock">${I('lock', 16)} Dados bancários visíveis apenas para a direção.</div>` : p.banco ? `${ui().kv([['Titular', p.banco.titular], ['CPF/CNPJ do titular', p.banco.cpf_titular], ['Banco', p.banco.banco], ['Agência', p.banco.agencia], ['Conta', p.banco.conta], ['Tipo', ICM.C.TIPOS_CONTA[p.banco.tipo_conta] || ''], ['Chave PIX', p.banco.pix ? `${p.banco.pix} (${ICM.C.TIPOS_PIX[p.banco.tipo_pix] || ''})` : '']])}
               ${p.banco.titular && norm(p.banco.titular) !== norm(p.nome) ? `<div class="sens-lock mt-4">${I('alert', 16)} A conta não está no nome do colaborador. Pagamentos de recurso público devem ir para conta do próprio contratado.</div>` : ''}
@@ -85,6 +110,12 @@
         const rb = panel.querySelector('[data-renova]'); if (rb) rb.addEventListener('click', () => {
           const m = ui().modal({ title: 'Renovar contrato', size: 'sm', body: `<form class="col">${ui().field({ name: 'fim', label: 'Novo término', type: 'date', value: ICM.util.addDays(c.fim, 365) })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Renovar</button>` });
           m.$('[data-ok]').addEventListener('click', async () => { m.close(); await salvar({ contrato: { ...c, fim: m.$('[name=fim]').value } }, 'Contrato renovado'); });
+        });
+        const gc = panel.querySelector('[data-gera-contrato]'); if (gc) gc.addEventListener('click', async () => {
+          const modelos = await ICM.api.equipe.modelosContrato();
+          const sugerido = modelos.find(x => (x.vinculos || []).includes(p.vinculo)) || modelos[0];
+          const m = ui().modal({ title: 'Gerar contrato', size: 'sm', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div class="xs muted">Nome, CPF, cargo, período, carga, projetos e remuneração vêm do cadastro. Confira antes de assinar.</div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar</button>` });
+          m.$('[data-ok]').addEventListener('click', () => { const d = ICM.util.formData(m.$('form')); m.close(); ICM.reports.generate('equipe_contrato', { id: p.id, modelo_id: d.modelo_id }); });
         });
       },
       docs() {

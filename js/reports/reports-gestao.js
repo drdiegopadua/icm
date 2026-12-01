@@ -139,6 +139,38 @@
     }
   });
 
+  // Contrato preenchido a partir de um modelo (Equipe → Modelos de contrato). Só a direção gera: a remuneração é restrita.
+  ICM.reports.register('equipe_contrato', {
+    title: 'Contrato',
+    steps: ['Lendo o cadastro', 'Preenchendo o modelo', 'Montando o contrato'],
+    build: async ({ id, modelo_id }) => {
+      const { sec, head, signs } = h();
+      if (!ICM.auth.can('equipe.salarios')) throw new Error('Gerar o contrato é função da direção (a remuneração é restrita).');
+      const p = await api().equipe.get(id);
+      if (!p) throw new Error('Colaborador não encontrado.');
+      const modelos = await api().equipe.modelosContrato();
+      const m = modelos.find(x => x.id === modelo_id) || modelos[0];
+      if (!m) throw new Error('Cadastre um modelo em Equipe → Modelos de contrato.');
+      const c = p.contrato || {};
+      const projetos = (await api().projetos.list()).filter(x => (p.projeto_ids || []).includes(x.id)).map(x => x.nome).join(', ') || '—';
+      const cpf = String(p.cpf || '').replace(/\D/g, '');
+      const campos = {
+        nome: p.nome, cpf: cpf ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '__________',
+        cargo: p.cargo || '', vinculo: ICM.C.VINCULOS[p.vinculo] || p.vinculo || '', projetos,
+        inicio: U().fmtDateLong(c.inicio || p.admissao), termino: c.fim ? U().fmtDateLong(c.fim) : 'prazo indeterminado',
+        carga: c.carga_semanal ? `${c.carga_semanal} horas` : 'a combinar',
+        remuneracao: c.remuneracao != null ? U().money(c.remuneracao) : 'a combinar',
+        data: U().fmtDateLong(hoje()), instituicao: 'Instituto das Montanhas'
+      };
+      const texto = String(m.texto || '').replace(/\{(\w+)\}/g, (_, k) => campos[k] != null ? campos[k] : `{${k}}`);
+      const paras = texto.split('\n').map(l => `<p style="font-size:12.5px;line-height:1.6;margin:0 0 8px">${l.trim() ? esc(l) : '&nbsp;'}</p>`).join('');
+      let html = head(m.nome, `${p.nome} — ${campos.vinculo}`);
+      html += sec(paras);
+      html += signs(`${p.nome} — Contratado(a)`, 'Instituto das Montanhas — Direção');
+      return { title: `Contrato — ${p.nome}`, html, file: `contrato-${p.id}` };
+    }
+  });
+
   // ---------------- Comprovante de assinatura digital ----------------
   ICM.reports.register('assinatura_comprovante', {
     title: 'Comprovante de assinatura',

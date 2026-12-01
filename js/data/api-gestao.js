@@ -141,7 +141,10 @@
       });
       return out.sort((a, b) => a.dia - b.dia || a.inicio.localeCompare(b.inicio));
     },
-    async alertasGerais() { if (!can('equipe.gerir')) return []; return (await S().list('equipe', p => p.status === 'ativo')).flatMap(p => alertasPessoa(p).map(a => ({ ...a, pessoa: p.nome, id: p.id }))); }
+    async alertasGerais() { if (!can('equipe.gerir')) return []; return (await S().list('equipe', p => p.status === 'ativo')).flatMap(p => alertasPessoa(p).map(a => ({ ...a, pessoa: p.nome, id: p.id }))); },
+    // Modelos de contrato: ficam na configuração do sistema (padrão: ICM.C.MODELOS_CONTRATO)
+    async modelosContrato() { need('equipe.gerir'); const c = await S().getConfig(); return (c && c.contratos_modelos) || ICM.C.MODELOS_CONTRATO; },
+    async salvarModelosContrato(lista) { need('equipe.gerir'); await S().setConfig({ contratos_modelos: lista }); await audit('editar', 'config', 'contratos', 'Modelos de contrato da equipe'); }
   };
 
   // ======================= ARQUIVOS ANEXOS =======================

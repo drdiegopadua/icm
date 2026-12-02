@@ -19,7 +19,7 @@
     el.innerHTML = `<div class="page">
       <div class="page-head"><div><h1 class="page-title">Financeiro</h1><div class="page-sub">Contas a pagar e receber, orçamento por projeto, rateio, comprovantes e conciliação bancária</div></div>
         ${ICM.auth.can('financeiro.lancar') ? `<div class="row wrap"><button class="btn" data-nova="receita">${I('download', 18)} Nova receita</button><button class="btn btn-primary" data-nova="despesa">${I('upload', 18)} Nova despesa</button></div>` : ''}</div>
-      <div class="tabs mb-4">${[['painel', 'Painel', 'chart'], ['lanc', 'Lançamentos', 'list'], ['orc', 'Orçamento por projeto', 'target'], ['contas', 'Contas e conciliação', 'wallet'], ['rel', 'Relatórios', 'fileText']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
+      <div class="tabs mb-4">${[['painel', 'Painel', 'chart'], ['lanc', 'Lançamentos', 'list'], ['orc', 'Orçamento por projeto', 'target'], ['contas', 'Contas e conciliação', 'wallet'], ['fixas', 'Contas fixas', 'calendar'], ['rel', 'Relatórios', 'fileText']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
       <div data-panel></div></div>`;
     const panel = el.querySelector('[data-panel]');
     let cur = tab0;
@@ -121,6 +121,32 @@
           const m = ui().modal({ title: 'Nova conta', body: `<form class="grid grid-2">${F({ name: 'nome', label: 'Nome', required: true, cls: 'span-2' })}${F({ name: 'tipo', label: 'Tipo', type: 'select', options: Object.entries(ICM.C.TIPOS_CONTA_FIN) })}${F({ name: 'projeto_id', label: 'Exclusiva do projeto', type: 'select', options: [['', 'Não'], ...projetos.map(p => [p.id, p.nome])] })}${F({ name: 'banco', label: 'Banco' })}${F({ name: 'agencia', label: 'Agência' })}${F({ name: 'conta', label: 'Conta' })}${F({ name: 'saldo_inicial', label: 'Saldo inicial (R$)', type: 'money', attrs: 'step="0.01"' })}${F({ name: 'data_saldo', label: 'Data do saldo', type: 'date', value: ICM.util.today() })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Salvar</button>` });
           m.$('[data-ok]').addEventListener('click', async () => { await ui().run(() => ICM.api.financeiro.salvarConta(ICM.util.formData(m.$('form'))), 'Conta criada'); m.close(); ICM.app.reload(); });
         });
+      },
+      async fixas() {
+        const lista = await ICM.api.financeiro.fixas.list();
+        const pode = ICM.auth.can('financeiro.lancar');
+        panel.innerHTML = `<div class="tab-panel"><div class="card">
+          <div class="card-head"><div><div class="card-title">Contas fixas</div><div class="card-sub">Água, luz, internet, telefone, aluguel… Cada conta gera a despesa prevista do mês. Quando a conta chegar, ajuste o valor real e dê baixa em Lançamentos.</div></div>
+            ${pode ? `<div class="row wrap"><input type="month" class="input" data-mes value="${ICM.util.today().slice(0, 7)}"><button class="btn" data-gerar>${I('refresh', 14)} Gerar despesas do mês</button><button class="btn btn-primary" data-nova-fixa>${I('plus', 14)} Nova conta fixa</button></div>` : ''}</div>
+          ${lista.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Conta</th><th>Valor previsto</th><th>Vence dia</th><th>Paga por</th><th>Rubrica</th><th>Situação</th><th></th></tr></thead><tbody>
+            ${lista.map(c => `<tr><td><b>${esc(c.descricao)}</b></td><td>${esc(money(c.valor_estimado))}</td><td class="small">${esc(c.dia)}</td><td class="small">${esc((contas.find(x => x.id === c.conta_id) || {}).nome || '—')}</td><td class="small">${esc(RUB()[c.rubrica] || c.rubrica || '—')}</td><td>${c.ativa !== false ? ui().badge('Ativa', 'ok', true) : ui().badge('Pausada', 'neutral', true)}</td>
+              <td style="text-align:right;white-space:nowrap">${pode ? `<button class="btn btn-sm btn-ghost" data-editf="${esc(c.id)}">${I('edit', 14)} Editar</button><button class="btn btn-icon btn-sm btn-ghost" data-rmf="${esc(c.id)}" aria-label="Remover">${I('trash', 14)}</button>` : ''}</td></tr>`).join('')}
+          </tbody></table></div>` : ui().empty('Nenhuma conta fixa cadastrada', 'calendar')}</div></div>`;
+        const editor = c => {
+          const F = o => ui().field(o);
+          const m = ui().modal({ title: c ? 'Editar conta fixa' : 'Nova conta fixa', body: `<form class="grid grid-2">${F({ name: 'descricao', label: 'Conta', value: c && c.descricao, placeholder: 'Ex.: Água, Energia, Internet', required: true, cls: 'span-2' })}${F({ name: 'valor_estimado', label: 'Valor previsto (R$)', type: 'money', value: c && c.valor_estimado, attrs: 'step="0.01"', hint: 'Ajuste depois, quando a conta chegar' })}${F({ name: 'dia', label: 'Dia de vencimento (1 a 28)', type: 'number', value: c ? c.dia : 10 })}${F({ name: 'conta_id', label: 'Pagar pela conta', type: 'select', value: c && c.conta_id, options: contas.map(x => [x.id, x.nome]) })}${F({ name: 'rubrica', label: 'Rubrica', type: 'select', value: c && c.rubrica, options: Object.entries(RUB()) })}${F({ name: 'projeto_id', label: 'Projeto (vazio = institucional)', type: 'select', value: c && c.projeto_id, options: [['', 'Institucional'], ...projetos.map(p => [p.id, p.nome])] })}${F({ name: 'ativa', label: 'Ativa (gera despesa todo mês)', type: 'toggle', value: c ? c.ativa !== false : true, cls: 'span-2' })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 16)} Salvar</button>` });
+          m.$('[data-ok]').addEventListener('click', async () => { const d = ICM.util.formData(m.$('form')); m.close(); await ui().run(() => ICM.api.financeiro.fixas.salvar(c ? { ...c, ...d } : d), 'Conta fixa salva'); R.fixas(); });
+        };
+        const nf = panel.querySelector('[data-nova-fixa]'); if (nf) nf.addEventListener('click', () => editor(null));
+        panel.querySelectorAll('[data-editf]').forEach(b => b.addEventListener('click', () => editor(lista.find(x => x.id === b.dataset.editf))));
+        const g = panel.querySelector('[data-gerar]'); if (g) g.addEventListener('click', async () => {
+          const n = await ui().run(() => ICM.api.financeiro.fixas.gerarMes(panel.querySelector('[data-mes]').value));
+          ui().toast(n ? `${n} despesa(s) prevista(s) criada(s).` : 'Essas contas já foram geradas para este mês.', 'ok'); R.fixas();
+        });
+        panel.querySelectorAll('[data-rmf]').forEach(b => b.addEventListener('click', async () => {
+          if (!(await ui().confirm({ title: 'Remover conta fixa', text: 'As despesas já geradas continuam em Lançamentos.', ok: 'Remover', danger: true }))) return;
+          await ui().run(() => ICM.api.financeiro.fixas.remover(b.dataset.rmf), 'Conta fixa removida'); R.fixas();
+        }));
       },
       rel() {
         const card = ICM.pages._repCard;

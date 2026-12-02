@@ -337,5 +337,45 @@
     }
   };
 
+  // Contas fixas (água, luz, internet, aluguel…): cada uma gera, por mês, uma despesa prevista.
+  // Quando a conta chega, ajusta-se o valor real e dá-se a baixa em Lançamentos.
+  financeiro.fixas = {
+    async list() { need('financeiro.ver'); return (await S().list('fin_contas_fixas')).sort((a, b) => a.descricao.localeCompare(b.descricao)); },
+    async salvar(c) {
+      need('financeiro.lancar');
+      if (!c.descricao) throw new Error('Informe o nome da conta (ex.: Água).');
+      if (!(Number(c.valor_estimado) > 0)) throw new Error('Informe o valor previsto (maior que zero).');
+      const dia = Number(c.dia);
+      if (!(dia >= 1 && dia <= 28)) throw new Error('Informe o dia de vencimento entre 1 e 28.');
+      if (!c.conta_id) throw new Error('Selecione a conta bancária de pagamento.');
+      if (!c.rubrica) throw new Error('Selecione a rubrica.');
+      const dados = { ...c, valor_estimado: R2(c.valor_estimado), dia };
+      const x = c.id ? await S().update('fin_contas_fixas', c.id, dados) : await S().insert('fin_contas_fixas', { ativa: true, ...dados });
+      await audit(c.id ? 'editar' : 'criar', 'fin_contas_fixas', x.id, `Conta fixa: ${x.descricao} (${u().money(x.valor_estimado)}, dia ${x.dia})`);
+      return x;
+    },
+    async remover(id) {
+      need('financeiro.lancar');
+      const c = await S().get('fin_contas_fixas', id);
+      await S().remove('fin_contas_fixas', id);
+      await audit('excluir', 'fin_contas_fixas', id, `Conta fixa removida: ${c ? c.descricao : id}`);
+    },
+    // Gera as despesas previstas do mês (uma por conta fixa ativa). Não duplica o que já foi gerado.
+    async gerarMes(ym) {
+      need('financeiro.lancar');
+      if (!/^\d{4}-\d{2}$/.test(ym || '')) throw new Error('Informe o mês (AAAA-MM).');
+      const fixas = await S().list('fin_contas_fixas', c => c.ativa);
+      const ja = await S().list('fin_lancamentos', l => l.fixa_id);
+      let criados = 0;
+      for (const c of fixas) {
+        if (ja.some(l => l.fixa_id === c.id && (l.vencimento || '').slice(0, 7) === ym)) continue;
+        await S().insert('fin_lancamentos', { tipo: 'despesa', descricao: c.descricao, valor: R2(c.valor_estimado), vencimento: `${ym}-${String(c.dia).padStart(2, '0')}`, status: 'previsto', conta_id: c.conta_id, rubrica: c.rubrica, projeto_id: c.projeto_id || '', rateio: null, fornecedor_id: '', documento: '', fixa_id: c.id, conciliado: false });
+        criados++;
+      }
+      await audit('gerar', 'fin_lancamentos', ym, `Contas fixas de ${ym}: ${criados} despesa(s) prevista(s)`);
+      return criados;
+    }
+  };
+
   Object.assign(ICM.api, { financeiro, fornecedores, compras, lerNFe, depreciacao, captacao, social });
 })();

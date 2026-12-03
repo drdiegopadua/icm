@@ -346,6 +346,10 @@
     // Com o banco: mensagem nova chega na hora (tempo real); a verificação a cada 10 s continua como reserva
     if (ICM.store.aoMudar) ICM.store.aoMudar('chat_mensagens', () => { refreshChat(); document.dispatchEvent(new CustomEvent('icm:chat')); });
     setInterval(() => { if (!document.hidden) refreshChat(); }, 10000);
+    // Posts novos do blog → chat (quem tem permissão de grupos do chat verifica ao abrir e a cada 15 min)
+    const verBlog = () => ICM.blog && ICM.blog.sincronizar().then(n => { if (n) refreshChat(); }).catch(() => { });
+    verBlog();
+    setInterval(() => { if (!document.hidden) verBlog(); }, 900000);
     ICM.pages._rotinaAutomatica().catch(() => { });
     if (ICM.geo) ICM.geo.iniciar();   // localiza endereços novos para o mapa dos atendidos
   }

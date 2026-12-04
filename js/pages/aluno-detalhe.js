@@ -49,6 +49,7 @@
             ${ICM.auth.can('avisos.enviar') ? `<button class="btn btn-wa" data-wa-familia title="Mensagem para a família pelo WhatsApp">${ICM.waIcon ? ICM.waIcon(18) : ''} WhatsApp</button>` : ''}
             ${ICM.auth.can('assinaturas.solicitar') ? `<button class="btn" data-docs title="Pedir assinatura dos termos e enviar o acesso ao Portal da Família">${I('edit', 18)} Assinaturas e portal</button>` : ''}
             <button class="btn" data-ficha>${I('printer', 18)} Ficha</button>
+            ${ICM.auth.can('alunos.excluir') ? `<button class="btn btn-danger" data-excluir-aluno>${I('trash', 18)} Excluir cadastro</button>` : ''}
           </div>
         </div>
       </div>
@@ -239,6 +240,26 @@
     el.querySelectorAll('[data-oco]').forEach(b => b.addEventListener('click', novaOcorrencia));
     el.querySelector('[data-ficha]').addEventListener('click', () => ICM.reports.fichaAluno(a.id));
     const bWa = el.querySelector('[data-wa-familia]'); if (bWa) bWa.addEventListener('click', () => ICM.pages._mensagemLivre(a.id));
+
+    // Excluir cadastro: motivo obrigatório, confirmação e registro na auditoria
+    const bDel = el.querySelector('[data-excluir-aluno]');
+    if (bDel) bDel.addEventListener('click', () => {
+      const m = ICM.ui.modal({
+        title: `Excluir cadastro de ${a.nome}`, size: 'sm',
+        body: `<p class="text-block">Esta ação apaga o cadastro e as matrículas em turmas. Não pode ser desfeita. Informe o motivo (fica registrado na auditoria):</p>
+          <textarea class="input" data-motivo rows="3" placeholder="Ex.: cadastro duplicado, lançado por engano…"></textarea>`,
+        foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-danger solid" data-confirmar-exclusao>Excluir definitivamente</button>`
+      });
+      m.$('[data-confirmar-exclusao]').addEventListener('click', async () => {
+        const motivo = m.$('[data-motivo]').value.trim();
+        if (motivo.length < 5) { ICM.ui.toast('Informe o motivo da exclusão.', 'warn'); return; }
+        try {
+          await ICM.api.alunos.excluir(a.id, motivo);
+          m.close(); ICM.ui.toast('Cadastro excluído.', 'ok');
+          location.hash = '#/alunos';
+        } catch (e) { ICM.ui.toast(e.message, 'danger'); }
+      });
+    });
     const bDocs = el.querySelector('[data-docs]'); if (bDocs) bDocs.addEventListener('click', () => ICM.pages._documentosAluno(a.id));
     ui().tabs(el.querySelector('.tabs'), k => renderers[k]());
     await renderers[tab0]();

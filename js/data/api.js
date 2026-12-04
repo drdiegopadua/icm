@@ -11,6 +11,33 @@
   function me() { return A().user(); }
   function isProf() { return me() && me().papel === 'professor'; }
 
+  // ---------- Cadastro de alunos: duplicidade e situação pela matrícula ----------
+  const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const soDigitos = t => String(t || '').replace(/\D/g, '');
+
+  // Mesmo CPF, ou mesmo nome com a mesma data de nascimento → não cadastra de novo
+  async function checarDuplicado(data) {
+    const outros = (await S().list('alunos')).filter(a => a.id !== data.id);
+    const cpf = soDigitos(data.cpf);
+    const igual = outros.find(a => (cpf && soDigitos(a.cpf) === cpf) || (data.nascimento && a.nascimento === data.nascimento && norm(a.nome) === norm(data.nome)));
+    if (igual) {
+      const motivo = cpf && soDigitos(igual.cpf) === cpf ? 'o mesmo CPF' : 'mesmo nome e data de nascimento';
+      throw new Error(`Matrícula duplicada: já existe o cadastro ${igual.matricula} — ${igual.nome} (${motivo}). Abra o cadastro existente em vez de criar outro.`);
+    }
+  }
+
+  // Aluno ativo sem nenhuma matrícula em turma vira "inativo" (aparece em Inativos).
+  // Quem for matriculado de novo volta a "ativo". Só mexe em quem foi marcado automaticamente (inativo_auto).
+  async function sincronizarSituacao() {
+    const alunos = await S().list('alunos');
+    const comTurma = new Set((await S().list('matriculas', m => m.status === 'ativo')).map(m => m.aluno_id));
+    for (const a of alunos) {
+      if (a.anonimizado) continue;
+      if (a.status === 'ativo' && !comTurma.has(a.id)) await S().update('alunos', a.id, { status: 'inativo', inativo_auto: true });
+      else if (a.status === 'inativo' && a.inativo_auto && comTurma.has(a.id)) await S().update('alunos', a.id, { status: 'ativo', inativo_auto: false });
+    }
+  }
+
   async function audit(acao, entidade, entidade_id, resumo) {
     const usr = me();
     await S().insert('auditoria', { em: new Date().toISOString(), usuario_id: usr ? usr.id : 'anonimo', usuario_nome: usr ? usr.nome : '', acao, entidade, entidade_id, resumo });
@@ -106,6 +133,7 @@
 
     alunos: {
       async list({ q, status } = {}) {
+        if (A().can('alunos.editar')) await sincronizarSituacao().catch(() => { });
         const vis = await alunosVisiveisIds();
         let list = await S().list('alunos', a => !vis || vis.has(a.id));
         if (status) list = list.filter(a => a.status === status);
@@ -146,6 +174,9 @@
         need('alunos.editar');
         if (!data.nome || data.nome.length < 3) throw new Error('Informe o nome completo do aluno.');
         if (data.cpf && !u().cpfValido(data.cpf)) throw new Error('CPF do aluno inválido.');
+        const antigo = data.id ? await S().get('alunos', data.id) : null;
+        const mudouChave = !antigo || norm(antigo.nome) !== norm(data.nome) || (antigo.nascimento || '') !== (data.nascimento || '') || soDigitos(antigo.cpf) !== soDigitos(data.cpf);
+        if (mudouChave) await checarDuplicado(data);
         if (data.id) {
           const r = await S().update('alunos', data.id, data);
           await audit('editar', 'alunos', r.id, `Cadastro de ${r.nome} atualizado`);
@@ -157,6 +188,18 @@
         const r = await S().insert('alunos', { status: 'ativo', data_matricula: u().today(), ...data, matricula: `ICM-${ano}-${String(seq).padStart(4, '0')}` });
         await audit('matricular', 'alunos', r.id, `Matrícula ${r.matricula} — ${r.nome}`);
         return r;
+      },
+      // Exclusão definitiva do cadastro (e das matrículas em turmas). Motivo obrigatório, fica na auditoria.
+      async excluir(id, motivo) {
+        need('alunos.excluir');
+        const texto = String(motivo || '').trim();
+        if (texto.length < 5) throw new Error('Informe o motivo da exclusão (mínimo 5 caracteres).');
+        const a = await S().get('alunos', id); if (!a) throw new Error('Aluno não encontrado.');
+        const mats = await S().list('matriculas', m => m.aluno_id === id);
+        await audit('excluir', 'alunos', id, `Cadastro de ${a.nome} (${a.matricula}) excluído — motivo: ${texto}`);
+        for (const m of mats) await S().remove('matriculas', m.id);
+        await S().remove('alunos', id);
+        return true;
       },
       async turmas(alunoId) {
         const mats = await S().list('matriculas', m => m.aluno_id === alunoId);
@@ -339,6 +382,7 @@
         const r = await S().insert('matriculas', { turma_id: turmaId, aluno_id: alunoId, entrada: entrada || u().today(), saida: null, motivo_saida: null, status: 'ativo' });
         const a = await S().get('alunos', alunoId);
         await audit('incluir_turma', 'matriculas', r.id, `${a.nome} incluído(a) em ${t.nome}`);
+        await sincronizarSituacao().catch(() => { });
         return r;
       },
       // Corrige a data em que o aluno entrou na turma (ex.: incluído no sistema depois das primeiras aulas)
@@ -356,6 +400,7 @@
         const r = await S().update('matriculas', matId, { status: 'saiu', saida: saida || u().today(), motivo_saida: motivo, obs_saida: obs || '' });
         const a = await S().get('alunos', r.aluno_id); const t = await S().get('turmas', r.turma_id);
         await audit('retirar_turma', 'matriculas', matId, `${a.nome} retirado(a) de ${t.nome} — ${motivo}`);
+        await sincronizarSituacao().catch(() => { });
         return r;
       }
     },

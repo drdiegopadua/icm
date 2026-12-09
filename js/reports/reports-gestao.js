@@ -193,4 +193,31 @@
       return { title: `Comprovante — ${titulo}`, html, file: `comprovante-assinatura-${x.id}` };
     }
   });
+
+  // ---------------- Declaração de matrícula do aluno (turmas, dias/horários e assiduidade) ----------------
+  ICM.reports.register('aluno_declaracao_matricula', {
+    title: 'Declaração de matrícula',
+    steps: ['Lendo matrículas e turmas', 'Calculando a assiduidade', 'Montando a declaração'],
+    build: async ({ aluno_id }) => {
+      const { sec, head, table, signs } = h();
+      const a = await api().alunos.get(aluno_id);
+      if (!a) throw new Error('Aluno não encontrado.');
+      const ativas = (await api().alunos.turmas(aluno_id)).filter(m => m.status === 'ativo' && m.turma && m.turma.id);
+      if (!ativas.length) throw new Error(`${a.nome} não está matriculado(a) em nenhuma turma ativa.`);
+      const freq = await api().alunos.frequencia(aluno_id);
+      const usuarios = await api().raw('usuarios');
+      const hojeIso = U().today();
+      const linhas = ativas.map(m => {
+        const f = freq.find(x => x.turma && x.turma.id === m.turma.id) || { P: 0, F: 0, J: 0, total: 0, freq: null };
+        const prof = usuarios.find(u => u.id === m.turma.professor_id) || {};
+        return [m.turma.nome, m.projeto && m.projeto.nome || '—', prof.nome || 'a definir', ICM.pages._diasTxt(m.turma.dias || []), `${m.turma.inicio || ''}–${m.turma.fim || ''}`, U().fmtDate(m.entrada), f.P, f.F, f.J, f.total, f.freq === null || f.freq === undefined ? '—' : f.freq + '%'];
+      });
+      let html = head('Declaração de Matrícula', `${a.nome} — emitida em ${U().fmtDate(hojeIso)}`);
+      html += sec(`<p style="font-size:12.5px;line-height:1.6">Declaramos, para os devidos fins, que <b>${esc(a.nome)}</b>, nascido(a) em ${esc(U().fmtDate(a.nascimento))}, matrícula <b>${esc(a.matricula)}</b>, está matriculado(a) no Instituto Cultural das Montanhas nas turmas abaixo, com a assiduidade registrada até ${esc(U().fmtDate(hojeIso))}.</p>`);
+      html += sec(`<h2>Turmas e assiduidade</h2>${table([{ t: 'Turma' }, { t: 'Projeto' }, { t: 'Professor(a)' }, { t: 'Dias' }, { t: 'Horário' }, { t: 'Entrada' }, { t: 'Pres.', c: 1 }, { t: 'Faltas', c: 1 }, { t: 'Just.', c: 1 }, { t: 'Aulas', c: 1 }, { t: 'Frequência', c: 1 }], linhas)}`);
+      html += sec(`<p style="font-size:10.5px;color:#3a4669">Assiduidade: presenças (P) e justificadas (J) sobre o total de aulas realizadas em cada turma. Não considera aulas planejadas.</p>`);
+      html += signs('Secretaria', 'Coordenação');
+      return { title: `Declaração de matrícula — ${a.nome}`, html, file: `declaracao-matricula-${a.matricula}` };
+    }
+  });
 })();

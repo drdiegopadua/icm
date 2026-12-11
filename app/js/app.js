@@ -343,6 +343,7 @@ function apresHtml(a) {
 /* ----- Aulas do aluno ----- */
 function telaAulas() {
   if (!USUARIO) return telaPedirLogin("Entre para ver as aulas, dias e horários do seu aluno.", "aulas");
+  if (!ALUNOS.length && PAPEL === "equipe") { view.innerHTML = `<div class="auth"><div class="success"><div class="ok">${icon("mountain")}</div><h2>Acesso da equipe</h2><p class="muted">As turmas e aulas da equipe ficam no Sistema ICM.</p></div></div>`; return; }
   if (!ALUNOS.length) return vazioMatricula();
   const aluno = alunoAtual();
   const semana = Array.from({ length: 7 }, (_, i) => { const d = hoje(); d.setDate(d.getDate() + i); return d; });

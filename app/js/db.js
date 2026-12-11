@@ -151,10 +151,10 @@ const DB = (() => {
           throw new Error(error.status === 429 ? "Muitas tentativas. Tente mais tarde." : "E-mail ou senha incorretos.");
         }
         falhas = 0;
-        const { data: pode } = await sb.rpc("pode_operar_van");
-        if (!pode) {
+        const { data: papel } = await sb.rpc("app_papel_equipe");
+        if (!papel) {
           await sb.auth.signOut();
-          throw new Error("Este acesso é só para quem opera a van. A equipe usa o Sistema ICM.");
+          throw new Error("Este e-mail ainda não tem acesso liberado. Peça à direção.");
         }
         return data.user;
       }
@@ -199,8 +199,8 @@ const DB = (() => {
       if (!sb) return sess.get("alunos", []).length ? "responsavel" : "transporte";
       const { data: s } = await sb.auth.getSession();
       if (!s.session) return credenciais().length ? "responsavel" : null;
-      const { data: pode } = await sb.rpc("pode_operar_van");
-      return pode ? "transporte" : null;
+      const { data: papel } = await sb.rpc("app_papel_equipe");
+      return papel || null;
     },
 
     async usuario() {

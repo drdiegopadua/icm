@@ -28,6 +28,7 @@
     { re: /^\/projetos\/([\w-]+)$/, page: 'projetoDetalhe', keys: ['id'] },
     { re: /^\/turmas$/, page: 'turmasLista' },
     { re: /^\/impacto$/, page: 'impacto', perm: 'projetos.editar' },
+    { re: /^\/conselho$/, page: 'conselho', perm: 'governanca.ver' },
     { re: /^\/turmas\/([\w-]+)$/, page: 'turma', keys: ['id'] },
     { re: /^\/eventos$/, page: 'eventos' },
     { re: /^\/eventos\/([\w-]+)$/, page: 'eventoDetalhe', keys: ['id'] },
@@ -120,6 +121,7 @@
     { label: 'Gestão', icon: 'building', itens: [
       { href: '#/projetos', icon: 'folder', label: 'Projetos', desc: 'Editais e termos, metas, vigência, orçamento e app', match: /^\/projetos/ },
       ICM.auth.can('projetos.editar') && { href: '#/impacto', icon: 'target', label: 'Indicadores de impacto', desc: 'Matriz de indicadores, ODS e relatório de impacto', match: /^\/impacto/ },
+      ICM.auth.can('governanca.ver') && { href: '#/conselho', icon: 'chart', label: 'Painel do conselho', desc: 'Evolução trimestral: atendidos, frequência, evasão e custo por aluno', match: /^\/conselho/ },
       ICM.auth.can('financeiro.ver') && { href: '#/financeiro', icon: 'dollar', label: 'Financeiro', desc: 'Pagar e receber, orçamento por projeto, conciliação', match: /^\/financeiro/ },
       ICM.auth.can('bolsas.gerir') && { href: '#/bolsistas', icon: 'award', label: 'Bolsistas e monitores', desc: 'Bolsistas, monitores e jovens aprendizes: requisitos e folha', match: /^\/bolsistas/ },
       { href: '#/compras', icon: 'clipboard', label: 'Compras', desc: 'Pedidos, 3 orçamentos e aprovação', match: /^\/compras/ },
@@ -397,6 +399,8 @@
     const pub = (location.hash || '').match(/^#\/verificar\/([\w-]+)/);
     const fam = (location.hash || '').match(/^#\/(portal|assinar\/([\w-]+))/);
     if (fam) { window.addEventListener('hashchange', () => location.reload()); return fam[2] ? ICM.pages.assinar(root, fam[2]) : ICM.pages.portal(root); }
+    // Portal do voluntário (inscrição, escala, horas e certificado)
+    if (/^#\/voluntario\/?$/.test(location.hash || '')) { window.addEventListener('hashchange', () => location.reload()); return ICM.pages.voluntarioPortal(root); }
     // Página pública de doação (campanhas + Pix)
     const doar = (location.hash || '').match(/^#\/doar(?:\/([\w-]+))?$/);
     if (doar) { window.addEventListener('hashchange', () => location.reload()); return ICM.pages.doar(root, doar[1]); }

@@ -114,8 +114,8 @@
 
   // ================= Voluntários =================
   const voluntarios = {
-    async list() { return (await S().list('voluntarios')).map(v => ({ ...v, total_horas: (v.horas || []).reduce((s, h) => s + Number(h.horas || 0), 0) })).sort((a, b) => a.nome.localeCompare(b.nome)); },
-    async get(id) { const v = await S().get('voluntarios', id); return v ? { ...v, total_horas: (v.horas || []).reduce((s, h) => s + Number(h.horas || 0), 0) } : null; },
+    async list() { return (await S().list('voluntarios')).map(v => ({ ...v, total_horas: (v.horas || []).filter(h => h.status !== 'pendente').reduce((s, h) => s + Number(h.horas || 0), 0) })).sort((a, b) => a.nome.localeCompare(b.nome)); },
+    async get(id) { const v = await S().get('voluntarios', id); return v ? { ...v, total_horas: (v.horas || []).filter(h => h.status !== 'pendente').reduce((s, h) => s + Number(h.horas || 0), 0) } : null; },
     async save(v) {
       need('voluntarios.gerir');
       if (!v.nome) throw new Error('Informe o nome do voluntário.');

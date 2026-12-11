@@ -147,4 +147,21 @@
 
   ICM.seed = ICM.seed || {};
   ICM.seedComunidade = build;
+
+  // Portal do voluntário (demonstração): turnos da escala, uma inscrição nova, horas a aprovar e um código de acesso
+  ICM.seedVoluntariado = function (db) {
+    const u = ICM.util, hoje = u.today(), vs = db.voluntarios || [];
+    const v1 = vs.find(v => v.id === 'vol_1'), v3 = vs.find(v => v.id === 'vol_3');
+    if (v1) v1.acesso_portal = { hash: '29d14cfdb47bc469ce875bfde46ba0acb7617849b8c1d382e293177cf8869dd0', gerado_em: hoje }; // código de demonstração em teste-login.local.md
+    if (v3) v3.horas = (v3.horas || []).concat([{ id: u.uid('hv_'), data: u.addDays(hoje, -2), horas: 3, atividade: 'Reforço de matemática com a turma da manhã', status: 'pendente', origem: 'portal' }]);
+    vs.push({ id: 'vol_cand1', nome: 'Juliana Martins Rocha', cpf: '', nascimento: '', telefone: '(00) 98111-2233', email: 'juliana.rocha@email.com', endereco: '', profissao: 'Designer', area: 'Comunicação e fotos dos eventos', disponibilidade: 'Fins de semana', motivacao: 'Quero ajudar a divulgar o trabalho do instituto.', inicio: '', fim: '', status: 'candidato', origem: 'portal', horas: [], termo_assinado: false, criado_em: new Date().toISOString() });
+    db.voluntarios = vs;
+    const t = (id, dias, inicio, fim, atividade, local, vagas, inscritos) => ({ id, data: u.addDays(hoje, dias), inicio, fim, atividade, local, vagas, inscritos, status: 'aberta' });
+    db.escalas = [
+      t('esc_1', 3, '08:00', '12:00', 'Mutirão na horta comunitária', 'Horta do instituto', 6, ['vol_4']),
+      t('esc_2', 6, '14:00', '17:00', 'Reforço escolar — preparação para provas', 'Sala 2', 3, ['vol_3', 'vol_1']),
+      t('esc_3', 10, '18:00', '22:00', 'Concerto de Natal — recepção do público', 'Auditório', 8, ['vol_2'])
+    ];
+    return db;
+  };
 })();

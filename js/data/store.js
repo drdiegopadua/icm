@@ -29,6 +29,7 @@
     if (!db.docs_inst) { Object.assign(db, ICM.seedInst(db)); mudou = true; }
     if (!db.chat_canais) { Object.assign(db, ICM.seedChat(db)); mudou = true; }
     if (!db.fin_contas) { Object.assign(db, ICM.seedFinanceiro(db)); mudou = true; }
+    if (!db.escalas && ICM.seedVoluntariado) { ICM.seedVoluntariado(db); mudou = true; }
     if (mudou) persist();
   }
 

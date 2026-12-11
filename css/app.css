@@ -744,3 +744,7 @@ td[data-ck] { cursor: pointer; }
 .n4-fin .btn { margin-top: auto; align-self: flex-start; }
 .n4-risco { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; background: var(--warn-soft, #fef3c7); color: #92400e; }
 .n4-risco.alto { background: var(--danger-soft, #fee2e2); color: #b91c1c; }
+
+/* Painel do conselho e portal do voluntário */
+.text-ok { color: var(--ok); font-weight: 700; }
+.text-bad { color: var(--danger); font-weight: 700; }

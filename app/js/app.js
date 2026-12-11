@@ -48,6 +48,14 @@ $("#btn-voltar").innerHTML = icon("back");
 $("#btn-avisos").innerHTML = icon("bell") + '<span class="dot"></span>';
 
 /* ---------- Serra em camadas (identidade visual das montanhas) ---------- */
+// Notas musicais que sobem devagar atrás do texto da capa (decorativas, sem leitura de tela)
+const NOTA_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+const NOTAS = [
+  { x: 8, d: 13, a: 0, t: 26 }, { x: 22, d: 16, a: 3, t: 18 }, { x: 40, d: 14, a: 6, t: 30 }, { x: 58, d: 18, a: 1.5, t: 22 },
+  { x: 72, d: 15, a: 8, t: 28 }, { x: 86, d: 17, a: 4.5, t: 20 }, { x: 33, d: 19, a: 10, t: 16 }, { x: 64, d: 12, a: 11, t: 24 },
+];
+const notasHtml = () => `<div class="notas" aria-hidden="true">${NOTAS.map((n) => `<span class="nota" style="left:${n.x}%;--d:${n.d}s;--a:-${n.a}s;width:${n.t}px;height:${n.t}px">${NOTA_SVG}</span>`).join("")}</div>`;
+
 function serra(cls = "") {
   return `<svg class="serra ${cls}" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 62 L38 40 L62 52 L96 22 L128 46 L150 36 L188 58 L222 30 L246 18 L262 26 L300 52 L332 40 L364 56 L400 44 V90 H0Z" fill="currentColor" opacity=".18"/>
@@ -217,6 +225,7 @@ function telaInicio() {
   view.innerHTML = `
     <section class="hero hero-serra">
       <img src="${img("criancas-violinos-montanhas.jpg")}" alt="" fetchpriority="high" decoding="async">
+      ${notasHtml()}
       <span class="eyebrow">${nome ? `Olá, ${esc(nome)}` : "Nas trilhas da cultura"}</span>
       <h2>Transformando vidas nas <em>montanhas capixabas.</em></h2>
       <p>Música, coral, orquestra e esporte — gratuitos, em Afonso Cláudio.</p>

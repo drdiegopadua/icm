@@ -636,3 +636,15 @@ input, select, textarea { font-size: 16px !important; }
 .aviso-card { margin-bottom: 10px; }
 .aviso-card p { margin: 6px 0 0; }
 .col-list { display: grid; gap: 12px; }
+
+/* Capa: notas musicais transparentes subindo devagar atrás do texto */
+.hero > .notas { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.nota { position: absolute; bottom: -40px; color: var(--gold); opacity: 0; will-change: transform, opacity; animation: nota-subir var(--d, 14s) linear var(--a, 0s) infinite; }
+.nota svg { width: 100%; height: 100%; display: block; }
+@keyframes nota-subir {
+  0% { transform: translateY(0) rotate(-8deg); opacity: 0; }
+  15% { opacity: .32; }
+  80% { opacity: .22; }
+  100% { transform: translateY(-300px) rotate(8deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nota { animation: none; opacity: .2; bottom: auto; top: 30%; } }

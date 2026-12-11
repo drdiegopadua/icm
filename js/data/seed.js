@@ -242,6 +242,8 @@
           ativosNaData.forEach(aid => {
             let v = r() > .1 ? 'P' : (r() > .5 ? 'F' : 'J');
             if (mesAtual && faltososMes.has(aid)) { const lim = criticos.has(aid) ? .55 : .7; v = r() > lim ? 'F' : 'P'; }
+            // Os críticos estão sumindo: faltaram em todas as aulas dos últimos 12 dias (mostra o risco de evasão)
+            if (criticos.has(aid) && data >= u.addDays(hoje, -12)) v = 'F';
             presencas[aid] = v;
           });
         }

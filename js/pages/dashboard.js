@@ -62,8 +62,10 @@
     const pelaApp = espera.filter(e => e.origem === 'app').length;
     const pms = await tentar(() => ICM.api.pedagogico.planos.list(hoje.slice(0, 7)), []);
     const planosPend = turmas.filter(t => t.status !== 'encerrada').filter(t => !pms.some(p => p.turma_id === t.id)).length;
+    d.evasao = ICM.api.evasao ? new Set((await tentar(() => ICM.api.evasao(), []) || []).filter(x => x.nivel === 'alto').map(x => x.aluno_id)).size : 0;
     d.atencao = [
       { n: r.semRegistro || 0, t: 'aulas sem chamada', ic: 'clipboard', href: '#/rotina', nivel: 'warn' },
+      { n: d.evasao || 0, t: 'alunos em risco de evasão', ic: 'userX', href: '#/relatorios?r=evasao', nivel: 'danger' },
       { n: (r.faltas || []).length, t: 'alunos com faltas', ic: 'alert', href: '#/relatorios?r=assiduidade', nivel: 'danger' },
       { n: planosPend, t: 'turmas sem plano de aula do mês', ic: 'book', href: '#/gestao-pedagogica?tab=conferencia', nivel: 'warn' },
       { n: espera.length, t: 'na lista de espera', sub: pelaApp ? `${pelaApp} pelo app` : '', ic: 'list', href: '#/espera', nivel: 'info' },
@@ -159,6 +161,7 @@
         </div>
       </div>
 
+      ${ehProf ? '<div data-hoje-prof></div>' : ''}<div data-passos></div>
       ${d.atencao.length ? `<div class="card atencao mb-4">
         <div class="card-head"><div><div class="card-title">${I('alert', 18)} Precisa de atenção hoje</div><div class="card-sub">Toque para resolver</div></div><a class="btn btn-sm btn-ghost no-print" href="#/rotina">Rotina do dia</a></div>
         <div class="at-grid">${d.atencao.map(a => `<a class="at-item ${a.nivel}" href="${a.href}"><span class="at-n">${a.n}</span><span class="at-t">${esc(a.t)}${a.sub ? `<small>${esc(a.sub)}</small>` : ''}</span>${I(a.ic, 18)}</a>`).join('')}</div>
@@ -241,5 +244,6 @@
 
     el.querySelectorAll('[data-periodo] button').forEach(b => b.addEventListener('click', async () => { periodo = b.dataset.v; await ICM.pages.dashboard(el); ICM.ui.countUp(el); }));
     el.querySelector('[data-imprimir]').addEventListener('click', () => window.print());
+    if (ehProf) ICM.pages._hojeProf(el.querySelector('[data-hoje-prof]')).catch(() => { });
   };
 })();

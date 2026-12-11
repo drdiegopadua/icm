@@ -109,6 +109,7 @@
             <td>${ICM.ui.statusAluno(a.status)}</td></tr>`).join('')}</tbody></table></div>
           <div class="xs muted mt-2">${list.length} aluno(s)</div>`;
         listEl.querySelectorAll('tr[data-href]').forEach(tr => tr.addEventListener('click', () => { location.hash = tr.dataset.href; }));
+        ICM.pages._loteAlunos(listEl, list);
       }
     }
 

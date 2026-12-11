@@ -178,7 +178,8 @@
           <a class="brand" href="#/dashboard" aria-label="Início — Instituto Cultural das Montanhas">${ICM.logoCompleta(42)}<span class="brand-txt">Gestão</span></a>
           <nav class="tn-menu" aria-label="Menu principal"></nav>
           <div class="tn-acoes">
-            <div class="search tn-busca input-icon">${I('search', 18)}<input class="input" type="search" placeholder="Buscar" aria-label="Busca global"></div>
+            <div class="search tn-busca input-icon">${I('search', 18)}<input class="input" type="search" placeholder="Buscar (Ctrl K)" aria-label="Busca global (Ctrl K)" readonly></div>
+            <button class="btn btn-icon btn-sm btn-ghost" data-ajuda aria-label="Ajuda desta tela" title="Ajuda desta tela">${I('info', 18)}</button>
             <button class="btn btn-icon btn-sm btn-ghost" data-theme-toggle aria-label="Alternar tema">${I(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
             <div class="tn-user">
               <button class="tn-user-btn" data-user aria-haspopup="true" aria-expanded="false" aria-label="Minha conta">${ICM.util.avatar(user.nome, user.foto, 'sm')}</button>
@@ -273,6 +274,10 @@
 
   function setupSearch() {
     const inp = root.querySelector('.search input'); const wrap = root.querySelector('.search');
+    // A busca abre a janela Ctrl+K (nomes, páginas e ações num lugar só)
+    const abre = e => { e.preventDefault(); inp.blur(); ICM.extras.paleta(); };
+    inp.addEventListener('mousedown', abre); inp.addEventListener('focus', abre);
+    const aj = root.querySelector('[data-ajuda]'); if (aj) aj.addEventListener('click', () => ICM.extras.ajuda());
     let box = null, hl = -1;
     const closeBox = () => { box && box.remove(); box = null; hl = -1; };
     inp.addEventListener('input', ICM.util.debounce(async () => {
@@ -381,7 +386,7 @@
     box.appendChild(t); setTimeout(sair, 8000);
   }
 
-  ICM.app = { ehProf, setCrumbs, refreshAlerts, refreshChat, go: h => { location.hash = h; }, reload: route };
+  ICM.app = { ehProf, setCrumbs, refreshAlerts, refreshChat, go: h => { location.hash = h; }, reload: route, navItens: () => NAV() };
 
   // ---------- Inicialização ----------
   (async function boot() {

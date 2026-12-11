@@ -27,6 +27,8 @@
         </tbody></table></div>` : ui().empty('Nenhum aluno em alerta neste mês 🎉', 'userCheck')}
       </div>
 
+      <div data-evasao></div>
+      ${gerais ? ICM.pages._financiadores() : ''}
       <div class="section-title">${I('layers', 18)} Turmas</div>
       <div class="grid grid-3 stagger mb-4">
         ${card('Relatório mensal da turma', 'Plano de aula, horas do mês, professor, fotos, relatório e chamada de cada aula com a lista de alunos.', 'calendar', '#2563eb', 'turma_mensal')}
@@ -60,6 +62,8 @@
     </div>`;
 
     el.querySelectorAll('[data-rep]').forEach(c => c.addEventListener('click', () => ICM.reports.openDialog(c.dataset.rep)));
+    await ICM.pages._evasaoCard(el.querySelector('[data-evasao]'));
+    if (query.get('r') === 'evasao') setTimeout(() => el.querySelector('#evasao').scrollIntoView({ behavior: 'smooth' }), 100);
     if (query.get('r') === 'assiduidade') setTimeout(() => el.querySelector('#assid').scrollIntoView({ behavior: 'smooth' }), 100);
   };
 })();

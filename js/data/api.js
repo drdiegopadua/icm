@@ -265,6 +265,7 @@
           if (real) items.push({ data: g.ultima > u().today() ? u().today() : g.ultima, tipo: 'aulas', titulo: `Aulas de ${u().fmtMonth(g.ym)} — ${g.turma}`, desc: `${real} aulas · ${g.P} presenças · ${g.F} faltas${g.J ? ` · ${g.J} justificadas` : ''}`, icon: 'book', cor: g.cor });
           if (g.futuras) items.push({ data: g.ultima, tipo: 'agenda', titulo: `${g.futuras} aula(s) agendada(s) — ${g.turma}`, desc: u().fmtMonth(g.ym), icon: 'calendar', cor: g.cor });
         });
+        (await S().list('avisos_log', l => l.aluno_id === alunoId).catch(() => [])).forEach(l => items.push({ data: String(l.em || '').slice(0, 10), tipo: 'aviso', titulo: `Mensagem para a família${l.destinatario ? ' — ' + l.destinatario : ''}`, desc: `${String(l.texto || '').slice(0, 140)}${String(l.texto || '').length > 140 ? '…' : ''}${l.enviado_por ? ` · enviada por ${l.enviado_por}` : ''}`, icon: 'phone', cor: '#16a34a' }));
         return items.sort((x, y) => y.data.localeCompare(x.data));
       },
       async agenda(alunoId) {

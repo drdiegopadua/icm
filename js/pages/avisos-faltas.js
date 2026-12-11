@@ -13,13 +13,18 @@
       if (!faltaram.length) return;
       const pend = await ICM.api.avisos.pendentes();
       const itens = pend.filter(p => p.tipo.startsWith('falta') && !p.enviado && faltaram.includes(p.aluno_id) && String(p.key).includes(`:${turmaId}:`));
+      // Risco de evasão (faltas seguidas) de quem ainda não entrou pela regra do mês
+      if (ICM.api.evasao) {
+        const enviados = new Set((await ICM.api.avisos.log().catch(() => [])).map(l => l.key));
+        (await ICM.api.evasao().catch(() => [])).filter(r => r.turma_id === turmaId && faltaram.includes(r.aluno_id) && !enviados.has(r.key) && !itens.some(i => i.aluno_id === r.aluno_id)).forEach(r => itens.push(r));
+      }
       if (!itens.length) return;
       const m = ICM.ui.modal({
         title: 'Avisar a família sobre as faltas', size: 'sm',
-        body: `<p class="small muted mb-4">${itens.length === 1 ? 'Este aluno chegou' : 'Estes alunos chegaram'} ao limite de faltas do mês. A mensagem já está pronta — é só abrir no WhatsApp e enviar.</p>
-          <div class="col">${itens.map(it => `<div class="list-item"><span class="badge ${it.tipo === 'falta_desligamento' ? 'danger' : 'warn'}">${it.tipo === 'falta_desligamento' ? 'Pode perder a vaga' : 'Alerta'}</span>
+        body: `<p class="small muted mb-4">${itens.length === 1 ? 'Este aluno precisa' : 'Estes alunos precisam'} de atenção: limite de faltas do mês ou faltas seguidas. A mensagem já está pronta — é só abrir no WhatsApp e enviar.</p>
+          <div class="col">${itens.map(it => `<div class="list-item"><span class="badge ${it.tipo === 'falta_desligamento' || it.nivel === 'alto' ? 'danger' : 'warn'}">${it.tipo === 'evasao' ? 'Risco de evasão' : it.tipo === 'falta_desligamento' ? 'Pode perder a vaga' : 'Alerta'}</span>
             <div class="grow"><b>${esc(it.aluno)}</b><div class="xs muted">${esc(it.contexto || '')} · ${esc(it.responsavel || 'responsável sem nome')}</div></div>${ICM.wa.btn(it, { label: 'Enviar' })}</div>`).join('')}</div>
-          <p class="xs muted mt-4">${I('info', 13)} Se preferir enviar depois, eles continuam em Comunidade → Avisos e na Rotina do dia.</p>`,
+          <p class="xs muted mt-4">${I('info', 13)} Se preferir enviar depois: faltas do mês ficam em Comunidade → Avisos e na Rotina do dia; risco de evasão, em Relatórios.</p>`,
         foot: '<button class="btn" data-close>Depois</button>'
       });
       // Ao enviar um, marca na lista

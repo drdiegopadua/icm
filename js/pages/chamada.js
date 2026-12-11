@@ -28,6 +28,7 @@
     bi.addEventListener('click', async () => { if (!pedidoInstalacao) return; pedidoInstalacao.prompt(); await pedidoInstalacao.userChoice; pedidoInstalacao = null; bi.hidden = true; });
     el.querySelector('[data-ajuda]').addEventListener('click', () => ui().modal({ title: 'Instalar o app no celular', size: 'sm', body: `<ol class="text-block" style="padding-left:18px"><li>Abra o sistema no <b>Chrome</b> do celular e entre com seu login.</li><li>Toque nos <b>três pontinhos ⋮</b> → <b>Adicionar à tela inicial</b> (ou "Instalar app").</li><li>Pronto: o ícone <b>ICM</b> aparece junto dos outros apps e abre direto na chamada.</li><li>No iPhone: Safari → botão <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>.</li></ol><p class="small muted mt-4">Depois de aberto uma vez com internet, o app funciona mesmo sem sinal.</p>` }));
 
+    let ultima = [];
     async function lista() {
       el.querySelector('[data-data]').value = data;
       const turmas = await ICM.api.turmas.list();
@@ -42,6 +43,7 @@
         if (aulas.length) aulas.forEach(a => out.push({ t, a }));
         else if ((t.dias || []).includes(ds)) out.push({ t, a: null });
       }
+      ultima = out;
       el.querySelector('[data-l]').innerHTML = out.length ? `<div class="col stagger">${out.map(({ t, a }) => { const n = a ? Object.keys(a.presencas || {}).length : 0; return `<div class="card hoverable chamada-card" style="--c:${(projetos.find(p => p.id === t.projeto_id) || {}).cor || '#2563eb'}" data-t="${esc(t.id)}" data-a="${esc(a ? a.id : '')}"><div class="row between"><div><b style="font-size:17px">${esc(t.nome)}</b><div class="small muted">${esc(t.inicio)}–${esc(t.fim)} · ${esc(t.local || '')}</div></div>${a && a.status === 'realizada' ? ui().badge(`Feita · ${n} marcados`, 'ok', true) : ui().badge('Fazer chamada', 'warn', true)}</div></div>`; }).join('')}</div>` : ui().empty(`Nenhuma aula sua em ${fmtDate(data)}`, 'calendar');
       el.querySelectorAll('.chamada-card').forEach(c => c.addEventListener('click', () => abrirChamada(c.dataset.t, c.dataset.a)));
     }
@@ -49,6 +51,9 @@
     el.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { data = ICM.util.addDays(data, +b.dataset.d); lista(); }));
     el.querySelector('[data-hoje]').addEventListener('click', () => { data = ICM.util.today(); lista(); });
     await lista();
+    // Vindo do Início (turmas de hoje): já abre a chamada da turma tocada
+    const tq = query.get('t');
+    if (tq) { const x = ultima.find(o => o.t.id === tq); if (x) abrirChamada(x.t.id, x.a && x.a.id); }
 
     // ---------- Tela de chamada ----------
     async function abrirChamada(turmaId, aulaId) {

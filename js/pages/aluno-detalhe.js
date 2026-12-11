@@ -86,10 +86,11 @@
         const items = await ICM.api.alunos.timeline(a.id);
         const hoje = ICM.util.today();
         const fut = items.filter(x => x.data > hoje), past = items.filter(x => x.data <= hoje);
-        const it = (x, f, i) => `<div class="tl-item ${f ? 'future' : ''}" style="animation-delay:${Math.min(i, 12) * .04}s"><div class="tl-dot" style="--c:${x.cor}">${I(x.icon, 15)}</div>
+        const it = (x, f, i) => `<div class="tl-item ${f ? 'future' : ''}" data-tipo="${esc(x.tipo)}" style="animation-delay:${Math.min(i, 12) * .04}s"><div class="tl-dot" style="--c:${x.cor}">${I(x.icon, 15)}</div>
           <div class="tl-card"><div class="tl-date">${esc(fmtDate(x.data))}${f ? ' · programado' : ''}</div><div class="tl-title">${esc(x.titulo)}</div>${x.desc ? `<div class="tl-desc">${esc(x.desc)}</div>` : ''}</div></div>`;
-        panel.innerHTML = `<div class="card tab-panel"><div class="card-head"><div><div class="card-title">Linha do tempo</div><div class="card-sub">Matrícula, turmas, aulas, ocorrências, apresentações e campeonatos</div></div></div>
+        panel.innerHTML = `<div class="card tab-panel"><div class="card-head"><div><div class="card-title">Linha do tempo</div><div class="card-sub">Frequência, atendimentos, documentos, família e eventos — tudo numa tela</div></div></div>
           <div class="timeline">${fut.map((x, i) => it(x, true, i)).join('')}<div class="tl-now">Hoje</div>${past.map((x, i) => it(x, false, i + fut.length)).join('')}</div></div>`;
+        await ICM.pages._timelineExtra(panel, a.id);
       },
 
       async turmas() {

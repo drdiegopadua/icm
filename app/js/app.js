@@ -211,12 +211,12 @@ function telaInicio() {
   const aluno = alunoAtual();
   const prox = aluno && aluno.status === "ativa" ? proximaAula(aluno) : null;
   const apres = APRESENTACOES.filter((a) => parseData(a.data) >= hoje()).slice(0, 3);
-  const destaque = PROJETOS.find((p) => p.novo && !p.oculto);
+  const inscricoes = PROJETOS.filter((p) => p.novo && !p.oculto).slice(0, 3);
   const nome = USUARIO ? (aluno ? aluno.nome.split(" ")[0] : "família") : "";
 
   view.innerHTML = `
     <section class="hero hero-serra">
-      <img src="${img("criancas-violinos-montanhas.jpg")}" alt="">
+      <img src="${img("criancas-violinos-montanhas.jpg")}" alt="" fetchpriority="high" decoding="async">
       <span class="eyebrow">${nome ? `Olá, ${esc(nome)}` : "Nas trilhas da cultura"}</span>
       <h2>Transformando vidas nas <em>montanhas capixabas.</em></h2>
       <p>Música, coral, orquestra e esporte — gratuitos, em Afonso Cláudio.</p>
@@ -230,6 +230,14 @@ function telaInicio() {
       <a href="#/doar"><span class="q-ico">${icon("heart")}</span>Doar</a>
     </nav>
 
+    ${!USUARIO ? `<section class="home-cta">
+      <a class="btn gold block" href="#/matricula">${icon("pen")} Quero me matricular</a>
+      <p class="small muted">Gratuito · inscrição online em poucos passos</p>
+      <a class="home-entrar" href="#/entrar">Já sou aluno(a)? Entrar</a>
+    </section>` : ""}
+
+    ${USUARIO && aluno ? `<div id="home-faltas"></div>` : ""}
+
     ${prox ? `<section class="section">
       <div class="section-head"><h2>Próxima parada da trilha</h2><a href="#/aulas">Minhas aulas</a></div>
       <a class="card trilha-card" href="#/aulas">
@@ -239,24 +247,26 @@ function telaInicio() {
         <div class="small muted">${esc(prox.t.local)}</div></div>
       </a></section>` : ""}
 
-    ${!USUARIO ? `<section class="section">
-      <a class="card gold matricula-cta" href="#/matricula">
-        <div><span class="eyebrow">Matrículas abertas</span>
-        <div class="tc-tit">Comece sua trilha no Instituto</div>
-        <div class="small muted">Tudo gratuito · inscrição online em poucos passos</div></div>
-        <span class="icon-btn" style="color:var(--gold)">${icon("arrow")}</span>
-      </a></section>` : ""}
-
-    ${destaque ? `<section class="section">
-      <div class="section-head"><h2>Inscrições abertas</h2></div>
-      <a class="card row-between" href="#/projeto/${destaque.id}" style="gap:14px">
-        <img src="${esc(destaque.foto)}" alt="" class="thumb">
-        <div style="flex:1"><span class="chip gold">${esc(destaque.tag)}</span>
-        <div style="font-weight:800;margin-top:8px">${esc(destaque.nome)}</div>
-        <div class="small muted">${esc(destaque.publico)}</div></div>
-        ${icon("chev", 'style="width:18px;color:var(--muted)"')}
-      </a>
+    ${aluno && (aluno.comunicados || []).length ? `<section class="section">
+      <div class="section-head"><h2>Avisos para você</h2></div>
+      ${aluno.comunicados.slice(0, 2).map((c) => `<div class="card aviso-card"><b>${esc(c.titulo)}</b><p class="small muted">${esc(c.texto)}</p></div>`).join("")}
     </section>` : ""}
+
+    ${inscricoes.length ? `<section class="section">
+      <div class="section-head"><h2>Inscrições abertas</h2><a href="#/projetos">Ver todos</a></div>
+      <div class="col-list">${inscricoes.map((p) => `<a class="card row-between" href="#/projeto/${p.id}" style="gap:14px">
+        <img src="${esc(p.foto)}" alt="" class="thumb">
+        <div style="flex:1"><span class="chip gold">${esc(p.tag)}</span>
+        <div style="font-weight:800;margin-top:8px">${esc(p.nome)}</div>
+        <div class="small muted">${esc(p.publico)}</div></div>
+        ${icon("chev", 'style="width:18px;color:var(--muted)"')}
+      </a>`).join("")}</div>
+    </section>` : ""}
+
+    <section class="section">
+      <div class="section-head"><h2>Últimas notícias</h2><a href="#/noticias">Ver todas</a></div>
+      <div id="home-news" class="news-list">${skeletonNews(3)}</div>
+    </section>
 
     <section class="section">
       <div class="section-head"><h2>Projetos</h2><a href="#/projetos">Ver todos</a></div>
@@ -268,19 +278,8 @@ function telaInicio() {
       ${apres.map(apresHtml).join("")}
     </section>
 
-    <section class="section">
-      <div class="section-head"><h2>Nossas montanhas</h2><a href="#/sobre">O Instituto</a></div>
-      <div class="hscroll">${MONTANHAS.map((m) => `<div class="mont-card">${serra("serra-card")}<span class="eyebrow">${icon("mountain", 'style="width:14px;height:14px;vertical-align:-2px"')} Marco</span><strong>${esc(m.nome)}</strong><p>${esc(m.texto)}</p></div>`).join("")}</div>
-    </section>
-
     <section class="section" style="margin-top:8px">
-      <div class="section-head"><h2>Do alto das montanhas</h2></div>
       <div class="stats">${NUMEROS.map((n) => `<div class="stat"><strong>${n.valor}</strong><span>${n.rotulo}</span></div>`).join("")}</div>
-    </section>
-
-    <section class="section">
-      <div class="section-head"><h2>Últimas notícias</h2><a href="#/noticias">Ver todas</a></div>
-      <div id="home-news" class="news-list">${skeletonNews(3)}</div>
     </section>
 
     <div class="rodape-serra">${serra()}<p><b>Instituto Cultural das Montanhas</b><br>Afonso Cláudio · Espírito Santo</p></div>`;
@@ -289,6 +288,41 @@ function telaInicio() {
     const box = $("#home-news");
     if (box) box.innerHTML = posts.length ? newsFeature(posts[0]) + posts.slice(1).map(newsItem).join("") : `<p class="muted small">Nenhuma notícia por enquanto.</p>`;
   }).catch(() => { const box = $("#home-news"); if (box) box.innerHTML = `<p class="muted small">Não foi possível carregar as notícias agora.</p>`; });
+
+  if (USUARIO && aluno) {
+    DB.faltas(aluno).then((f) => {
+      const box = $("#home-faltas");
+      if (!box || !f) return;
+      box.innerHTML = faltasHtml(f, aluno);
+      box.querySelectorAll("[data-just]").forEach((b) => b.addEventListener("click", () => {
+        const form = box.querySelector(`[data-form="${b.dataset.just}"]`); form.hidden = !form.hidden;
+      }));
+      box.querySelectorAll("[data-enviar-just]").forEach((b) => b.addEventListener("click", async () => {
+        const id = b.dataset.enviarJust;
+        const texto = box.querySelector(`[data-motivo="${id}"]`).value.trim();
+        if (texto.length < 5) { toast("Escreva o motivo (mínimo 5 caracteres)."); return; }
+        b.disabled = true;
+        try { await DB.justificarFalta(aluno, id, texto); toast("Falta justificada. Obrigado!"); render(); }
+        catch (err) { toast(err.message); b.disabled = false; }
+      }));
+    }).catch(() => {});
+  }
+}
+
+function faltasHtml(f, aluno) {
+  const primeiro = (aluno.nome || "").split(" ")[0];
+  const alertas = (f.seguidas || []).map((s) => s.nivel === "danger"
+    ? `<div class="alerta-falta danger">${icon("info")}<div><b>Atenção: ${s.n} faltas seguidas em ${esc(s.turma)}</b><p>${esc(primeiro)} está em <b>risco de perder a vaga</b>. Procure a coordenação do Instituto para conversar.</p></div></div>`
+    : `<div class="alerta-falta warn">${icon("info")}<div><b>${s.n} faltas seguidas em ${esc(s.turma)}</b><p>Entre em contato com a coordenação para combinarmos como ajudar.</p></div></div>`).join("");
+  const faltas = (f.faltas || []).length ? `<div class="card"><div class="section-head"><h2>Justificar faltas</h2></div>
+    <p class="small muted">Faltas dos últimos 30 dias que não foram justificadas na chamada. Informe o motivo para justificar.</p>
+    ${f.faltas.map((x) => `<div class="falta-item"><div class="grow"><b>${esc(fmtData(x.data))}</b> <span class="small muted">${esc(x.turma)}${x.inicio ? " · " + esc(x.inicio) : ""}</span></div>
+      <button class="btn" data-just="${esc(x.id)}">Justificar</button>
+      <form class="falta-form" data-form="${esc(x.id)}" hidden>
+        <textarea data-motivo="${esc(x.id)}" rows="2" placeholder="Ex.: consulta médica, viagem com a família…"></textarea>
+        <button class="btn gold" data-enviar-just="${esc(x.id)}" type="button">Enviar justificativa</button>
+      </form></div>`).join("")}</div>` : "";
+  return alertas + faltas;
 }
 
 const projCard = (p) => `<a class="proj-card" href="#/projeto/${p.id}">

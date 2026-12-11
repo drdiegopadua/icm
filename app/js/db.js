@@ -260,6 +260,22 @@ const DB = (() => {
      * (aluno ativo que usa a van, rota em andamento, sinal com menos de 3 minutos).
      * No demo: simula a van andando pelo trajeto real.
      */
+    // Faltas da família: faltas seguidas (alerta) e faltas dos últimos 30 dias para justificar
+    async faltas(aluno) {
+      const cred = credenciais().find((c) => aluno && c.m === String(aluno.matricula || "").toUpperCase());
+      if (!sb || !cred) return null;
+      const { data, error } = await sb.rpc("app_faltas", { p_matricula: cred.m, p_codigo: cred.c });
+      if (error || !data || data.erro) return null;
+      return data;
+    },
+    // A família justifica uma falta (o banco confere matrícula e código)
+    async justificarFalta(aluno, aulaId, texto) {
+      const cred = credenciais().find((c) => aluno && c.m === String(aluno.matricula || "").toUpperCase());
+      if (!sb || !cred) throw new Error("Entre novamente para justificar.");
+      const { data, error } = await sb.rpc("portal_justificar", { p_matricula: cred.m, p_codigo: cred.c, p_aula_id: aulaId, p_texto: texto });
+      if (error) throw new Error(String(error.message).replace(/^.*?:\s*/, ""));
+      return data;
+    },
     assinarVan(callback, aluno) {
       if (sb) {
         let ativo = true;

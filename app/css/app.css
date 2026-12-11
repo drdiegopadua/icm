@@ -619,3 +619,20 @@ input, select, textarea { font-size: 16px !important; }
 /* Painel da monitora */
 .painel-rota .gps-linha { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--text-2); }
 .ponto-alerta { width: 8px; height: 8px; border-radius: 50%; background: #e0a43a; box-shadow: 0 0 8px #e0a43a; flex: none; }
+
+/* Início: entrada da matrícula, faltas da família, avisos e alertas de faltas */
+.home-cta { display: grid; gap: 8px; justify-items: center; text-align: center; margin: 4px 0 18px; }
+.home-cta .btn.block { width: 100%; }
+.home-entrar { color: var(--gold); font-weight: 700; font-size: 14px; text-decoration: none; }
+.alerta-falta { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; margin-bottom: 12px; border: 1px solid transparent; }
+.alerta-falta svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.alerta-falta p { margin: 4px 0 0; font-size: 14px; }
+.alerta-falta.warn { background: rgba(224,164,58,.14); border-color: rgba(224,164,58,.45); }
+.alerta-falta.danger { background: rgba(220,38,38,.12); border-color: rgba(220,38,38,.55); }
+.falta-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
+.falta-item .grow { flex: 1; min-width: 160px; }
+.falta-form { width: 100%; display: grid; gap: 8px; margin-top: 6px; }
+.falta-form textarea { width: 100%; border-radius: 12px; padding: 10px; font: inherit; }
+.aviso-card { margin-bottom: 10px; }
+.aviso-card p { margin: 6px 0 0; }
+.col-list { display: grid; gap: 12px; }

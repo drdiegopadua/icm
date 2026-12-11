@@ -653,3 +653,12 @@ input, select, textarea { font-size: 16px !important; }
 .hero.capa img { opacity: .75; object-position: center 40%; }
 .hero.capa::after { background: linear-gradient(180deg, rgba(27,29,33,.25) 0%, rgba(27,29,33,.55) 35%, rgba(27,29,33,.94) 72%, rgba(27,29,33,.98) 100%); }
 .hero.capa h2 { font-size: 30px; }
+
+/* Atalhos da capa: fichas de vidro fosco sobre o fundo escuro */
+.quick .q-ico {
+  background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(255,255,255,.02));
+  border: 1px solid rgba(255,255,255,.08);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.quick a.gold .q-ico { background: linear-gradient(145deg, rgba(201,165,90,.22), rgba(201,165,90,.05)); border-color: rgba(201,165,90,.25); }

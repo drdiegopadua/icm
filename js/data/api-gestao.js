@@ -256,6 +256,12 @@
 
   // ======================= PORTAL DA FAMÍLIA =======================
   const FKEY = 'icm_familia', FLOCK = 'icm_lock_fam';
+  // Faltas seguidas (sem justificativa) no fim da sequência de aulas realizadas da turma
+  function sequenciaFaltas(aulasTurma, alunoId) {
+    const l = aulasTurma.filter(x => x.status === 'realizada' && x.presencas && x.presencas[alunoId]).sort((x, y) => (x.data + (x.inicio || '')).localeCompare(y.data + (y.inicio || '')));
+    let n = 0; for (let i = l.length - 1; i >= 0 && l[i].presencas[alunoId] === 'F'; i--) n++;
+    return n;
+  }
   function sessaoFamilia() { try { const s = JSON.parse(sessionStorage.getItem(FKEY) || 'null'); if (!s || Date.now() > s.exp) { sessionStorage.removeItem(FKEY); return null; } return s; } catch (e) { return null; } }
   const portal = {
     link: () => linkApp('/portal'),
@@ -264,7 +270,7 @@
       // Com banco: a função pública confere o código e devolve só os dados do próprio aluno(a)
       if (S().modo === 'supabase') {
         const snap = await S().rpc('portal_dados', { p_matricula: String(matricula || '').trim(), p_codigo: String(codigo || '').trim() });
-        sessionStorage.setItem(FKEY, JSON.stringify({ aluno_id: snap.aluno_id, exp: Date.now() + 30 * 60000, snap }));
+        sessionStorage.setItem(FKEY, JSON.stringify({ aluno_id: snap.aluno_id, exp: Date.now() + 30 * 60000, snap, cred: { m: String(matricula || '').trim(), c: String(codigo || '').trim() } }));
         S().usarSnapshot(snap); return snap.alunos[0];
       }
       let lock = {}; try { lock = JSON.parse(localStorage.getItem(FLOCK) || '{}'); } catch (e) { /* */ }
@@ -279,6 +285,23 @@
       return a;
     },
     sair() { sessionStorage.removeItem(FKEY); },
+    // A família justifica uma falta que não foi justificada na chamada (até 30 dias)
+    async justificar(aulaId, texto) {
+      const s = sessaoFamilia(); if (!s) throw new Error('Sessão expirada. Entre novamente.');
+      const motivo = String(texto || '').trim();
+      if (motivo.length < 5) throw new Error('Escreva o motivo da falta (mínimo 5 caracteres).');
+      if (S().modo === 'supabase') {
+        if (!s.cred) throw new Error('Sessão expirada. Entre novamente.');
+        await S().rpc('portal_justificar', { p_matricula: s.cred.m, p_codigo: s.cred.c, p_aula_id: aulaId, p_texto: motivo });
+        const aula = (s.snap.aulas || []).find(x => x.id === aulaId); if (aula && aula.presencas) aula.presencas[s.aluno_id] = 'J';
+        sessionStorage.setItem(FKEY, JSON.stringify(s)); S().usarSnapshot(s.snap);
+        return true;
+      }
+      const aula = await S().get('aulas', aulaId);
+      if (!aula || !aula.presencas || aula.presencas[s.aluno_id] !== 'F') throw new Error('Esta falta não está disponível para justificativa.');
+      await S().update('aulas', aulaId, { presencas: { ...aula.presencas, [s.aluno_id]: 'J' }, justificativas: { ...(aula.justificativas || {}), [s.aluno_id]: 'Justificada pela família: ' + motivo } });
+      return true;
+    },
     async gerarCodigo(alunoId) {
       need('alunos.editar');
       const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = new Uint8Array(8); crypto.getRandomValues(b);
@@ -300,6 +323,12 @@
       const tids = minhas.map(t => t.id); const pids = minhas.map(t => t.projeto_id);
       const aulas = await S().list('aulas', x => tids.includes(x.turma_id));
       const freq = minhas.map(t => { const l = aulas.filter(x => x.turma_id === t.id && x.status === 'realizada' && x.presencas && x.presencas[a.id]); const c = { P: 0, F: 0, J: 0 }; l.forEach(x => c[x.presencas[a.id]]++); const fm = l.filter(x => x.data.startsWith(ym) && x.presencas[a.id] === 'F').length; return { turma: t.nome, ...c, total: l.length, freq: l.length ? Math.round((c.P + c.J) / l.length * 100) : null, faltas_mes: fm, nivel: fm >= cfg.desligamento ? 'danger' : fm >= cfg.alerta ? 'warn' : 'ok', ultimas: l.sort((x, y) => y.data.localeCompare(x.data)).slice(0, 8).map(x => ({ data: x.data, v: x.presencas[a.id], tema: x.plano && x.plano.tema })) }; });
+      // Faltas seguidas por turma (2 = alerta; 3 ou mais = risco de perder a vaga) e faltas que a família pode justificar
+      const seguidas = [];
+      minhas.forEach(t => { const n = sequenciaFaltas(aulas.filter(x => x.turma_id === t.id), a.id); if (n >= 2) seguidas.push({ turma: t.nome, n, nivel: n >= 3 ? 'danger' : 'warn' }); });
+      const limite = u().addDays(hoje, -30);
+      const faltasJustificar = aulas.filter(x => x.status === 'realizada' && x.data >= limite && x.data <= hoje && x.presencas && x.presencas[a.id] === 'F')
+        .sort((x, y) => y.data.localeCompare(x.data)).map(x => ({ id: x.id, data: x.data, inicio: x.inicio, turma: (minhas.find(t => t.id === x.turma_id) || {}).nome || '' }));
       const agenda = [];
       aulas.filter(x => x.data >= hoje && x.data <= u().addDays(hoje, 21) && x.status !== 'cancelada').forEach(x => { const t = minhas.find(y => y.id === x.turma_id); agenda.push({ data: x.data, hora: `${x.inicio}–${x.fim}`, titulo: t.nome, tipo: 'Aula', local: t.local }); });
       (await S().list('eventos', e => e.data >= hoje && (e.alunos || []).includes(a.id))).forEach(e => agenda.push({ data: e.data, hora: e.horario, titulo: e.titulo, tipo: ICM.C.TIPOS_EVENTO[e.tipo].nome, local: e.local }));
@@ -312,7 +341,7 @@
       const emprestimos = (await S().list('emprestimos', e => e.aluno_id === a.id && e.status === 'ativo')).map(e => ({ ...e, item: (itens.find(i => i.id === e.item_id) || {}).nome }));
       const assoc = (await S().list('associados', x => x.aluno_id === a.id && x.status !== 'desligado'))[0];
       const mensalidades = assoc ? (await S().list('mensalidades', m => m.associado_id === assoc.id)).sort((x, y) => y.competencia.localeCompare(x.competencia)).slice(0, 6) : [];
-      return { aluno: { id: a.id, nome: a.nome, matricula: a.matricula, foto: a.foto, nascimento: a.nascimento, responsavel: (a.responsavel || {}).nome }, turmas: minhas, freq, agenda, comunicados, certificados, assinaturas, emprestimos, associado: assoc ? { numero: assoc.numero, valor: assoc.valor_mensal } : null, mensalidades };
+      return { aluno: { id: a.id, nome: a.nome, matricula: a.matricula, foto: a.foto, nascimento: a.nascimento, responsavel: (a.responsavel || {}).nome }, turmas: minhas, freq, seguidas, faltasJustificar, agenda, comunicados, certificados, assinaturas, emprestimos, associado: assoc ? { numero: assoc.numero, valor: assoc.valor_mensal } : null, mensalidades };
     }
   };
   const comunicados = {

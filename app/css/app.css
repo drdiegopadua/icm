@@ -654,8 +654,8 @@ input, select, textarea { font-size: 16px !important; }
 .hero.capa {
   margin: -8px -18px 0; border-radius: 0; box-shadow: none; background: var(--bg);
   min-height: 0; height: min(60vh, 520px);
-  justify-content: flex-end; text-align: center;
-  padding: 0 22px 30px; overflow: hidden;
+  justify-content: flex-start; text-align: left;
+  padding: 26px 22px 0; overflow: hidden;
 }
 .hero.capa img {
   opacity: .85; object-position: 50% 78%;
@@ -664,8 +664,8 @@ input, select, textarea { font-size: 16px !important; }
 }
 .hero.capa::after {
   background:
-    linear-gradient(180deg, rgba(14,15,18,.5) 0%, rgba(14,15,18,0) 24%),
-    linear-gradient(180deg, rgba(14,15,18,0) 26%, rgba(14,15,18,.9) 58%, var(--bg) 100%);
+    linear-gradient(180deg, rgba(14,15,18,.72) 0%, rgba(14,15,18,.35) 30%, rgba(14,15,18,0) 46%),
+    linear-gradient(180deg, rgba(14,15,18,0) 66%, rgba(14,15,18,.85) 88%, var(--bg) 100%);
 }
 /* Notas musicais por cima da foto, subindo devagar */
 .hero.capa > .notas { z-index: 1; }
@@ -677,11 +677,12 @@ input, select, textarea { font-size: 16px !important; }
 }
 .hero.capa .eyebrow { font-size: 11px; color: #f2d48f; text-shadow: 0 1px 10px rgba(0,0,0,.95); }
 .hero.capa h2 {
-  margin: 8px 0 10px; font-size: 25px; overflow-wrap: break-word; line-height: 1.02; font-weight: 900;
-  text-transform: uppercase; letter-spacing: .01em; text-shadow: 0 2px 16px rgba(0,0,0,.85);
+  display: block; width: fit-content; max-width: 100%; margin: 6px 0 0; font-size: 25px; font-weight: 900; line-height: 1.35;
+  text-transform: uppercase; letter-spacing: .01em; color: #0e0f12;
+  background: #ffd21f; padding: 8px 12px; border-radius: 4px; box-shadow: 0 8px 22px rgba(0,0,0,.45);
 }
-.hero.capa h2 em { display: block; }
-.hero.capa p { margin: 0 auto; max-width: 300px; font-size: 14px; color: #e8e4da; text-shadow: 0 1px 12px rgba(0,0,0,.9); }
+.hero.capa h2 em { font-style: normal; color: #0e0f12; }
+.hero.capa p { margin: 14px 0 0; max-width: 300px; font-size: 14px; color: #e8e4da; text-shadow: 0 1px 12px rgba(0,0,0,.9); }
 .hero.capa > * { animation: capa-entrar .9s cubic-bezier(.2,.7,.2,1) both; }
 .hero.capa > .eyebrow { animation-delay: .15s; }
 .hero.capa > h2 { animation-delay: .3s; }

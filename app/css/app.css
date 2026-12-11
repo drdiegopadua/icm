@@ -650,9 +650,42 @@ input, select, textarea { font-size: 16px !important; }
 @media (prefers-reduced-motion: reduce) { .nota { animation: none; opacity: .2; bottom: auto; top: 30%; } }
 
 /* Capa da tela inicial: escurece mais a foto da orquestra para o título ficar legível */
-.hero.capa img { opacity: .75; object-position: center 40%; }
-.hero.capa::after { background: linear-gradient(180deg, rgba(27,29,33,.25) 0%, rgba(27,29,33,.55) 35%, rgba(27,29,33,.94) 72%, rgba(27,29,33,.98) 100%); }
-.hero.capa h2 { font-size: 30px; }
+/* Capa imersiva: foto de fundo de borda a borda, sem caixa, com a página escurecendo por baixo */
+.hero.capa {
+  margin: -8px -18px 0; border-radius: 0; box-shadow: none; background: var(--bg);
+  min-height: 0; height: min(80vh, 660px);
+  justify-content: flex-end; padding: 0 22px 34px; overflow: hidden;
+}
+.hero.capa img {
+  opacity: .95; object-position: 50% 100%;
+  transform-origin: 50% 40%; animation: capa-zoom 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.hero.capa::after {
+  background:
+    linear-gradient(180deg, rgba(14,15,18,.55) 0%, rgba(14,15,18,0) 22%),
+    linear-gradient(180deg, rgba(27,29,33,0) 30%, rgba(27,29,33,.78) 56%, var(--bg) 92%);
+}
+/* Facho de luz que passa devagar sobre a foto */
+.hero.capa::before {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; z-index: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,235,190,.13), transparent);
+  transform: skewX(-18deg); animation: capa-facho 9s ease-in-out infinite;
+}
+.hero.capa h2 { font-size: 34px; line-height: 1.06; text-shadow: 0 2px 18px rgba(0,0,0,.7); }
+.hero.capa .eyebrow { text-shadow: 0 1px 12px rgba(0,0,0,.9); }
+.hero.capa p { text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+.hero.capa > * { animation: capa-entrar .9s cubic-bezier(.2,.7,.2,1) both; }
+.hero.capa > .eyebrow { animation-delay: .15s; }
+.hero.capa > h2 { animation-delay: .3s; }
+.hero.capa > p { animation-delay: .45s; }
+.hero.capa > .notas, .hero.capa > .serra { animation: none; }
+@keyframes capa-zoom { from { transform: scale(1); } to { transform: scale(1.1) translate(-1%, -1%); } }
+@keyframes capa-facho { 0%, 55% { left: -60%; opacity: 0; } 65% { opacity: 1; } 100% { left: 130%; opacity: 0; } }
+@keyframes capa-entrar { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero.capa img, .hero.capa::before, .hero.capa > * { animation: none; }
+}
 
 /* Atalhos da capa: fichas de vidro fosco sobre o fundo escuro */
 .quick .q-ico {

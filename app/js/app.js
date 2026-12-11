@@ -223,8 +223,8 @@ function telaInicio() {
   const nome = USUARIO ? (aluno ? aluno.nome.split(" ")[0] : "família") : "";
 
   view.innerHTML = `
-    <section class="hero hero-serra">
-      <img src="${img("criancas-violinos-montanhas.jpg")}" alt="" fetchpriority="high" decoding="async">
+    <section class="hero hero-serra capa">
+      <img src="img/capa-orquestra.jpg" alt="" fetchpriority="high" decoding="async">
       ${notasHtml()}
       <span class="eyebrow">${nome ? `Olá, ${esc(nome)}` : "Nas trilhas da cultura"}</span>
       <h2>Transformando vidas nas <em>montanhas capixabas.</em></h2>

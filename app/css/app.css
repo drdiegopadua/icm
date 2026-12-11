@@ -648,3 +648,8 @@ input, select, textarea { font-size: 16px !important; }
   100% { transform: translateY(-300px) rotate(8deg); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .nota { animation: none; opacity: .2; bottom: auto; top: 30%; } }
+
+/* Capa da tela inicial: escurece mais a foto da orquestra para o título ficar legível */
+.hero.capa img { opacity: .75; object-position: center 40%; }
+.hero.capa::after { background: linear-gradient(180deg, rgba(27,29,33,.25) 0%, rgba(27,29,33,.55) 35%, rgba(27,29,33,.94) 72%, rgba(27,29,33,.98) 100%); }
+.hero.capa h2 { font-size: 30px; }

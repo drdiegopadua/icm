@@ -34,12 +34,6 @@
     }
     if (!p) { await sb.auth.signOut(); throw new Error('Seu acesso ainda não foi liberado para ' + (session.user.email || 'este e-mail') + '. Peça à direção um convite em Gestão → Usuários e acessos com este mesmo e-mail.'); }
     if (!p.ativo) { await sb.auth.signOut(); throw new Error('Seu acesso está desativado. Fale com a direção.'); }
-    // Quem tiver "2 etapas" ligado (exige_2fa): só entra depois do código do celular
-    const { data: n } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (n && n.currentLevel !== 'aal2' && (n.nextLevel === 'aal2' || p.exige_2fa)) {
-      const e = new Error(n.nextLevel === 'aal2' ? 'Digite o código do aplicativo autenticador.' : 'Seu perfil exige verificação em duas etapas. Vamos configurar agora.');
-      e.code = n.nextLevel === 'aal2' ? 'MFA_VERIFICAR' : 'MFA_CADASTRAR'; throw e;
-    }
     current = { id: p.id, nome: p.nome, email: p.email, papel: p.papel, cargo: p.cargo, telefone: p.telefone, ativo: p.ativo, exige_2fa: !!p.exige_2fa, da_aulas: !!p.da_aulas, permissoes: p.permissoes || {} };
     sincronizarFila();
     return current;

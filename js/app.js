@@ -46,6 +46,7 @@
     { re: /^\/equipe$/, page: 'equipe', perm: 'equipe.gerir' },
     { re: /^\/equipe\/([\w-]+)$/, page: 'colaborador', keys: ['id'], perm: 'equipe.gerir' },
     { re: /^\/avisos$/, page: 'avisos' },
+    { re: /^\/avisos-celular$/, page: 'avisosPush' },
     { re: /^\/espera$/, page: 'espera' },
     { re: /^\/reunioes$/, page: 'reunioes' },
     { re: /^\/reunioes\/([\w-]+)$/, page: 'reuniao', keys: ['id'] },
@@ -105,6 +106,7 @@
     ] },
     { label: 'Comunidade', icon: 'heart', itens: [
       { href: '#/avisos', icon: 'bell', label: 'Avisos (WhatsApp)', match: /^\/avisos/ },
+      { href: '#/avisos-celular', icon: 'bell', label: 'Avisos no celular', match: /^\/avisos-celular/ },
       { href: '#/reunioes', icon: 'users', label: 'Reuniões de pais', match: /^\/reunioes/ },
       { href: '#/voluntarios', icon: 'heart', label: 'Voluntários', match: /^\/voluntarios/ },
       ICM.auth.can('associados.gerir') && { href: '#/associados', icon: 'key', label: 'Associados', match: /^\/associados/, count: 'inadimplentes' },
@@ -153,7 +155,7 @@
   const paginaProfOk = page => PROF_PAGINAS.has(page) || (routes.find(r => r.page === page && r.perm && ICM.auth.can(r.perm)))
     || Object.entries(PERM_PAGINAS).some(([p, ps]) => ps.includes(page) && ICM.auth.can(p));
   // Telas que somem quando a pessoa não tem nenhuma destas permissões (ex.: bloqueadas só para ela)
-  const PAGINA_REQ = { compras: ['compras.solicitar', 'compras.cotar', 'compras.aprovar'], avisos: ['avisos.enviar'],
+  const PAGINA_REQ = { compras: ['compras.solicitar', 'compras.cotar', 'compras.aprovar'], avisos: ['avisos.enviar'], avisosPush: ['avisos.modelos'],
     estoque: ['estoque.ver'], espera: ['espera.gerir'], agenda: ['agenda.reservar', 'agenda.gerir'],
     alunoForm: ['alunos.editar'], certificados: ['certificados.emitir'] };
   const reqOk = page => !PAGINA_REQ[page] || PAGINA_REQ[page].some(p => ICM.auth.can(p));

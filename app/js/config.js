@@ -9,4 +9,5 @@ const APP_CONFIG = {
   usarSupabase: !/[?&]demo\b/.test(location.search),
   supabaseUrl: "https://syzqaxqwzgcjompqlhjg.supabase.co",
   supabaseAnonKey: "sb_publishable_csL0JsrIatdgCivnI6L58A_T9jFbGQS",
+  vapidPublicKey: "BDzICMrOyQh_mmXIg3_4jiyrtuSnzKCfBvO4NmIDwfrHLDd2g7wSJd3Sb-mvARgQB7hvGYF-IXNN2S_oh7MQf-M",
 };

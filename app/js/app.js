@@ -860,6 +860,13 @@ function telaPerfil() {
       ${ehEquipe() ? "" : `<a class="btn ghost block" style="margin-top:12px" href="#/entrar">${icon("people")} Adicionar outro aluno</a>`}
     </section>
     <section class="section">
+      <div class="card" id="push-card"><span class="eyebrow">Avisos no celular</span>
+        <p class="small muted" style="margin:6px 0 14px">Receba aviso de aula cancelada, mudança de horário e comunicados do Instituto.</p>
+        <button class="btn" data-push type="button">Ativar avisos</button>
+        <p class="small muted" id="push-msg" style="margin:10px 0 0" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="section">
       <div class="section-head"><h2>Instituto</h2></div>
       <div class="list">
         <a href="#/sobre"><span class="li-ico">${icon("mountain")}</span><div class="li-txt"><strong>O Instituto</strong><span>História, montanhas, equipe e transparência</span></div>${icon("chev", 'class="chev"')}</a>
@@ -872,6 +879,7 @@ function telaPerfil() {
       </div>
     </section>
     ${modoNote()}`;
+  view.querySelector("[data-push]")?.addEventListener("click", ativarAvisos);
   view.querySelector("[data-sair]").addEventListener("click", async (e) => {
     e.preventDefault();
     await DB.sair(); await carregarSessao();
@@ -1285,4 +1293,31 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
   }).catch(() => {});
+}
+
+// ---- Avisos no celular (Web Push) ----
+function bytesDaChave(b64) {
+  const base = (b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base), (c) => c.charCodeAt(0));
+}
+async function ativarAvisos() {
+  const set = (t) => { const m = $("#push-msg"); if (m) m.textContent = t; };
+  const ios = /iphone|ipad/i.test(navigator.userAgent);
+  const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (ios && !instalado) return set("No iPhone, primeiro adicione o app à Tela de Início (botão Compartilhar) e abra por lá.");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return set("Este aparelho ou navegador não aceita avisos.");
+  }
+  const permissao = await Notification.requestPermission();
+  if (permissao !== "granted") return set("Sem permissão, os avisos não chegam. Você pode liberar nas configurações do navegador.");
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) ||
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDaChave(APP_CONFIG.vapidPublicKey) }));
+    const r = await DB.avisosInscrever(sub.toJSON());
+    if (r.erro) return set(r.erro);
+    set(r.aluno ? "Avisos ativados neste aparelho para o aluno da sua família." : "Avisos ativados neste aparelho.");
+  } catch {
+    set("Não foi possível ativar os avisos neste aparelho.");
+  }
 }

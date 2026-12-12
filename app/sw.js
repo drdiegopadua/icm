@@ -1,5 +1,5 @@
 // Cache do "esqueleto" do app; notícias e imagens vêm sempre da rede.
-const CACHE = "icmapp-v11";
+const CACHE = "icmapp-v12";
 const ARQUIVOS = ["./", "index.html", "css/app.css?v=7", "js/config.js?v=8", "js/data.js?v=4", "js/rota.js?v=4", "js/db.js?v=12", "js/app.js?v=13", "manifest.json", "icons/logo-transparente.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon.ico"];
 
 self.addEventListener("install", (e) => {
@@ -22,4 +22,23 @@ self.addEventListener("fetch", (e) => {
       .then((r) => { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); return r; })
       .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html")))
   );
+});
+
+// Avisos push: mostra a notificação e, ao tocar, abre a tela indicada.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { texto: e.data ? e.data.text() : "" }; }
+  const icone = new URL("icons/logo-transparente.png", self.registration.scope).href;
+  e.waitUntil(self.registration.showNotification(d.titulo || "Instituto das Montanhas", {
+    body: d.texto || "", icon: icone, badge: icone, tag: d.tag || "icm-aviso", data: { url: d.url || "#/inicio" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const alvo = new URL(e.notification.data?.url || "#/inicio", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    const aberta = cs.find((c) => c.url.startsWith(self.registration.scope));
+    if (aberta) { aberta.focus(); return aberta.navigate ? aberta.navigate(alvo) : null; }
+    return self.clients.openWindow(alvo);
+  }));
 });

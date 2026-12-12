@@ -107,6 +107,18 @@ const DB = (() => {
 
     validarEmail: (e) => EMAIL_RE.test(String(e).trim()),
 
+    // Avisos no celular: grava a inscrição Web Push. Com família logada, o aviso vai para esse aluno.
+    async avisosInscrever(inscricao) {
+      if (!sb) return { erro: "Avisos indisponíveis no modo demonstração." };
+      const cred = credenciais()[0];
+      const { data, error } = await sb.rpc("app_push_inscrever", {
+        p_endpoint: inscricao.endpoint, p_p256dh: inscricao.keys.p256dh, p_auth: inscricao.keys.auth,
+        p_matricula: cred ? cred.m : null, p_codigo: cred ? cred.c : null,
+      });
+      if (error) return { erro: "Não foi possível ativar agora. Tente de novo em instantes." };
+      return data && data.erro ? { erro: data.erro } : { ok: true, aluno: !!(data && data.aluno) };
+    },
+
     // Traz projetos, turmas, calendário e apresentações. Sem internet, usa a última cópia.
     async carregarPublico() {
       if (!sb) return;

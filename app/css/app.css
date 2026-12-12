@@ -706,3 +706,45 @@ input, select, textarea { font-size: 16px !important; }
   box-shadow: 0 10px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
 }
 .quick a.gold .q-ico { background: linear-gradient(145deg, rgba(201,165,90,.22), rgba(201,165,90,.05)); border-color: rgba(201,165,90,.25); }
+
+/* ---- Animações e efeitos ---- */
+/* Foto da capa um pouco maior, para caber o parallax */
+.hero.capa img { inset: -8% 0 auto 0; height: 116%; }
+/* Título da capa aparece sendo "escrito" da esquerda para a direita */
+.hero.capa > h2 { animation: revelar 1.2s cubic-bezier(.6,0,.2,1) .3s both; }
+@keyframes revelar { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20px -20px -20px -20px); } }
+/* Brilho que percorre a caixa amarela de tempos em tempos */
+.hero.capa h2 { position: relative; overflow: hidden; }
+.hero.capa h2::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent);
+  animation: caixa-brilho 4.5s ease-in-out 1.5s infinite;
+}
+@keyframes caixa-brilho { 0% { left: -60%; } 45%, 100% { left: 130%; } }
+/* Entrada em cascata dos cards e blocos ao abrir a tela */
+.view.enter > :not(.hero) { animation: cascata .55s cubic-bezier(.2,.7,.2,1) backwards; }
+.view.enter > :not(.hero):nth-child(2) { animation-delay: .05s; }
+.view.enter > :not(.hero):nth-child(3) { animation-delay: .1s; }
+.view.enter > :not(.hero):nth-child(4) { animation-delay: .15s; }
+.view.enter > :not(.hero):nth-child(5) { animation-delay: .2s; }
+.view.enter > :not(.hero):nth-child(6) { animation-delay: .25s; }
+.view.enter > :not(.hero):nth-child(n+7) { animation-delay: .3s; }
+@keyframes cascata { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* Cards com transição suave da inclinação 3D */
+.card { transition: transform .25s ease; }
+/* Ondulação ao tocar */
+.ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.2); transform: scale(0); pointer-events: none; animation: onda .6s ease-out forwards; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* Menu inferior: ícone da aba ativa "pula" e ponto dourado desliza */
+.tabbar a.active svg { animation: pular .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pular { 0% { transform: translateY(0); } 40% { transform: translateY(-5px) scale(1.12); } 100% { transform: none; } }
+.tabbar .tab-dot {
+  position: absolute; top: 3px; width: 6px; height: 6px; margin-left: 0; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 8px var(--gold); pointer-events: none; opacity: 0;
+  transition: left .35s cubic-bezier(.2,.7,.2,1), opacity .2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view.enter > :not(.hero), .tabbar a.active svg, .hero.capa > h2, .hero.capa h2::after, .ripple { animation: none !important; }
+  .hero.capa > h2 { clip-path: none; }
+  .card { transition: none; }
+}

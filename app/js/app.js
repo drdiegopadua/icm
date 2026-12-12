@@ -1159,6 +1159,7 @@ function render() {
   $("#topbar-title").textContent = TITULOS[rota] ?? "";
   const abaAtiva = ehAba ? rota : MAE[rota] || "";
   document.querySelectorAll("#tabbar a").forEach((a) => a.classList.toggle("active", a.dataset.tab === abaAtiva));
+  moverPontoAba();
   view.classList.toggle("sem-pad", rota === "van");
 
   const telas = {
@@ -1169,6 +1170,7 @@ function render() {
     entrar: () => telaPedirLogin("Digite a matrícula e o código do outro aluno.", "perfil"),
   };
   (telas[rota] || naoEncontrado)();
+  if (rota === "inicio") contarNumeros();
   view.scrollTop = 0;
   view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
 }
@@ -1182,6 +1184,74 @@ document.addEventListener("touchmove", (e) => {
 
 $("#btn-voltar").addEventListener("click", () => { if (history.length > 1) history.back(); else location.hash = "#/inicio"; });
 window.addEventListener("hashchange", render);
+
+// ---- Animações e efeitos (respeitam "reduzir movimento") ----
+const reduzirMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Números da tela inicial sobem de zero até o valor.
+function contarNumeros() {
+  if (reduzirMovimento) return;
+  view.querySelectorAll(".stat strong").forEach((el) => {
+    const m = /^(\D*)(\d+)(.*)$/.exec(el.textContent.trim());
+    if (!m) return;
+    const [, pre, num, pos] = m;
+    const alvo = Number(num), t0 = performance.now(), dur = 1100;
+    const passo = (t) => {
+      const k = Math.min(1, (t - t0) / dur), v = Math.round(alvo * (1 - Math.pow(1 - k, 3)));
+      el.textContent = `${pre}${v}${pos}`;
+      if (k < 1 && el.isConnected) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  });
+}
+
+// Parallax leve: a foto da capa desce mais devagar que o texto.
+view.addEventListener("scroll", () => {
+  if (reduzirMovimento) return;
+  const img = view.querySelector(".hero.capa img");
+  if (img) img.style.translate = `0 ${view.scrollTop * 0.3}px`;
+}, { passive: true });
+
+// Ondulação ao tocar + vibração curta quando o aparelho permite.
+document.addEventListener("pointerdown", (e) => {
+  const el = e.target.closest(".card, .quick a, .tabbar a, .btn, .stat");
+  if (!el) return;
+  if (!reduzirMovimento) {
+    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement("span");
+    onda.className = "ripple";
+    onda.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    el.appendChild(onda);
+    onda.addEventListener("animationend", () => onda.remove());
+  }
+  navigator.vibrate?.(8);
+});
+
+// Inclinação 3D leve dos cards com mouse (não aparece no toque).
+document.addEventListener("pointermove", (e) => {
+  if (reduzirMovimento || e.pointerType !== "mouse") return;
+  const card = e.target.closest?.(".card");
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+  card.style.transform = `perspective(700px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg)`;
+});
+document.addEventListener("pointerout", (e) => {
+  const card = e.target.closest?.(".card");
+  if (card && !card.contains(e.relatedTarget)) card.style.transform = "";
+});
+
+// Ponto dourado que desliza até a aba ativa do menu inferior.
+const tabDot = document.createElement("span");
+tabDot.className = "tab-dot";
+$("#tabbar").appendChild(tabDot);
+function moverPontoAba() {
+  const a = document.querySelector("#tabbar a.active");
+  if (!a) { tabDot.style.opacity = 0; return; }
+  tabDot.style.opacity = 1;
+  tabDot.style.left = `${a.offsetLeft + a.offsetWidth / 2 - 3}px`;
+}
 
 // Abertura: "Transformando vidas em 3 2 1 . . ." e só então mostra o app.
 function contagemAbertura() {
@@ -1202,7 +1272,7 @@ function contagemAbertura() {
 }
 
 Promise.all([DB.carregarPublico().finally(carregarSessao).finally(render), contagemAbertura()])
-  .finally(() => $("#splash")?.classList.add("hide"));
+  .finally(() => { $("#splash")?.classList.add("hide"); contarNumeros(); });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // Procura versão nova ao abrir e sempre que o app volta para a tela;

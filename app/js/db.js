@@ -273,6 +273,28 @@ const DB = (() => {
      * No demo: simula a van andando pelo trajeto real.
      */
     // Faltas da família: faltas seguidas (alerta) e faltas dos últimos 30 dias para justificar
+    /* ----- Serviços da família (v25): ouvidoria, autorizações, declaração e instrumentos ----- */
+    async ouvidoriaEnviar(d) {
+      if (!sb) return { erro: "Indisponível no modo demonstração." };
+      const { data, error } = await sb.rpc("app_ouvidoria_enviar", {
+        p_tipo: d.tipo, p_mensagem: d.mensagem, p_identificado: !!d.identificado, p_nome: d.nome || null, p_contato: d.contato || null });
+      if (error) return { erro: "Não foi possível enviar agora. Tente de novo em instantes." };
+      return data;
+    },
+    async ouvidoriaConsultar(protocolo) {
+      if (!sb) return { erro: "Indisponível no modo demonstração." };
+      const { data, error } = await sb.rpc("app_ouvidoria_consultar", { p_protocolo: protocolo });
+      if (error) return { erro: "Não foi possível consultar agora." };
+      return data;
+    },
+    // Chama uma função da família (matrícula + código); devolve { erro } ou o resultado
+    async servicoFamilia(aluno, funcao, extra = {}) {
+      const cred = credenciais().find((c) => aluno && c.m === String(aluno.matricula || "").toUpperCase());
+      if (!sb || !cred) return { erro: "Entre com a matrícula e o código do aluno." };
+      const { data, error } = await sb.rpc(funcao, { p_matricula: cred.m, p_codigo: cred.c, ...extra });
+      if (error) return { erro: "Não foi possível carregar agora. Tente de novo em instantes." };
+      return data || { erro: "Sem resposta." };
+    },
     async faltas(aluno) {
       const cred = credenciais().find((c) => aluno && c.m === String(aluno.matricula || "").toUpperCase());
       if (!sb || !cred) return null;

@@ -860,6 +860,9 @@ function telaPerfil() {
       ${ehEquipe() ? "" : `<a class="btn ghost block" style="margin-top:12px" href="#/entrar">${icon("people")} Adicionar outro aluno</a>`}
     </section>
     <section class="section">
+      <a class="card row-between" href="#/servicos" style="gap:14px"><div><b>Serviços da família</b><div class="small muted">Declaração de matrícula, autorizações e instrumentos</div></div>${icon("chev", 'class="chev"')}</a>
+    </section>
+    <section class="section">
       <div class="card" id="push-card"><span class="eyebrow">Avisos no celular</span>
         <p class="small muted" style="margin:6px 0 14px">Receba aviso de aula cancelada, mudança de horário e comunicados do Instituto.</p>
         <button class="btn" data-push type="button">Ativar avisos</button>
@@ -1027,18 +1030,123 @@ function telaOuvidoria() {
           <div class="li"><span class="li-ico">${icon("pin")}</span><div class="li-txt"><strong>Sede</strong><span>${INSTITUTO.endereco}</span></div></div>
         </div>
       </section>
-      ${protoNote("Protótipo: a mensagem não é enviada. Na versão final, usa a mesma ouvidoria do site.")}
+      <section class="section">
+        <div class="section-head"><h2>Acompanhar uma mensagem</h2></div>
+        <div class="card">
+          <div class="field"><label for="o-proto">Número do protocolo</label><input id="o-proto" maxlength="20" placeholder="OUV-2026-ABC123" autocapitalize="characters"></div>
+          <button class="btn block" type="button" id="btn-proto">Consultar</button>
+          <div id="proto-res" class="mt-16"></div>
+        </div>
+      </section>
     </div>`;
   view.querySelectorAll("[data-pills] button").forEach((b, _, all) => b.addEventListener("click", () => all.forEach((x) => x.classList.toggle("on", x === b))));
   view.querySelectorAll("[data-id]").forEach((b) => b.addEventListener("click", () => {
     view.querySelectorAll("[data-id]").forEach((x) => x.classList.toggle("on", x === b));
     $("#ident-campos").hidden = b.dataset.id === "nao";
   }));
-  $("#f-ouv").addEventListener("submit", (e) => {
+  $("#f-ouv").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!$("#o-msg").value.trim()) return toast("Escreva sua mensagem.");
-    sucesso("Mensagem recebida!", "Obrigado por falar com a gente. A coordenação vai ler e, se você se identificou, responder em breve.");
+    const msg = $("#o-msg").value.trim();
+    if (msg.length < 10) return toast("Escreva uma mensagem com pelo menos 10 caracteres.");
+    const tipo = view.querySelector("[data-pills] button.on")?.textContent.trim() || "Elogio";
+    const identificado = view.querySelector("[data-id].on")?.dataset.id === "sim";
+    const btn = e.target.querySelector("button[type=submit]");
+    btn.disabled = true;
+    const r = await DB.ouvidoriaEnviar({ tipo, mensagem: msg, identificado, nome: $("#o-nome")?.value, contato: $("#o-cont")?.value });
+    btn.disabled = false;
+    if (!r || r.erro || !r.protocolo) return toast(r?.erro || "Não foi possível enviar. Tente de novo.");
+    sucesso("Mensagem recebida!", `Guarde o número do protocolo para acompanhar: <b>${esc(r.protocolo)}</b>. A coordenação vai ler e responder.`, "#/ouvidoria", "Nova mensagem", "check");
   });
+  $("#btn-proto").addEventListener("click", async () => {
+    const p = $("#o-proto").value.trim();
+    if (!p) return toast("Digite o número do protocolo.");
+    const box = $("#proto-res");
+    box.innerHTML = `<p class="small muted">Consultando…</p>`;
+    const r = await DB.ouvidoriaConsultar(p);
+    if (!r || r.erro) { box.innerHTML = `<p class="small">${esc(r?.erro || "Não foi possível consultar.")}</p>`; return; }
+    box.innerHTML = `<div class="card inset"><b>${esc(r.protocolo)}</b> · ${esc(r.tipo)}
+      <div class="small muted">Recebida em ${esc(dataCompleta(r.criado_em))} · atualizada em ${esc(dataCompleta(r.atualizado_em))}</div>
+      <div style="margin-top:8px"><span class="chip gold">${esc(STATUS_OUV[r.status] || r.status)}</span></div>
+      ${r.resposta ? `<p style="margin:10px 0 0"><b>Resposta:</b> ${esc(r.resposta)}</p>` : `<p class="small muted" style="margin:10px 0 0">Ainda sem resposta.</p>`}</div>`;
+  });
+}
+
+const STATUS_OUV = { recebida: "Recebida", em_analise: "Em análise", respondida: "Respondida", encerrada: "Encerrada" };
+// "2026-03-10" ou "2026-03-10 14:20" -> "10/03/2026" ou "10/03/2026 às 14:20"
+function dataCompleta(s) {
+  if (!s) return "";
+  const [d, t] = String(s).split(" ");
+  const [y, m, dd] = d.split("-");
+  return dd && m && y ? `${dd}/${m}/${y}${t ? " às " + t : ""}` : String(s);
+}
+
+function telaServicos() {
+  if (!ALUNOS.length) {
+    view.innerHTML = `<div class="auth"><h2>Serviços da família</h2><p class="sub">Entre com a matrícula e o código do aluno para ver a declaração, as autorizações e os instrumentos.</p><a class="btn gold block" href="#/entrar">Entrar</a></div>`;
+    return;
+  }
+  view.innerHTML = `<div class="col-list">${ALUNOS.map((a, i) => `<section class="card" data-srv="${i}">
+    <span class="eyebrow">${esc(a.nome)}</span><div class="skeleton" style="height:120px;margin-top:12px"></div></section>`).join("")}</div>`;
+  ALUNOS.forEach((a, i) => carregarServicos(a, view.querySelector(`[data-srv="${i}"]`)));
+}
+
+async function carregarServicos(a, box) {
+  const [aut, emp] = await Promise.all([DB.servicoFamilia(a, "app_autorizacoes"), DB.servicoFamilia(a, "app_emprestimos")]);
+  const autHtml = aut.erro ? `<p class="small muted">${esc(aut.erro)}</p>`
+    : (aut.itens || []).length ? aut.itens.map((i) => `<div class="card inset mb-14"><b>${esc(i.titulo)}</b>
+        <p class="small muted" style="margin:6px 0">${esc(i.texto)}</p>
+        ${i.prazo ? `<div class="small">Responder até ${esc(dataCompleta(i.prazo))}</div>` : ""}
+        ${i.status === "assinada"
+          ? `<div class="chip gold" style="margin-top:8px">Autorizado por ${esc(i.assinada_por)} em ${esc(dataCompleta(i.assinada_em))}</div>`
+          : `<form data-aut="${esc(i.id)}" style="margin-top:10px"><div class="field"><label>Nome completo de quem autoriza</label><input maxlength="120" required></div>
+             <button class="btn gold block" type="submit">Autorizar</button></form>`}</div>`).join("")
+    : `<p class="small muted">Nenhuma autorização por enquanto.</p>`;
+  const empHtml = emp.erro ? `<p class="small muted">${esc(emp.erro)}</p>`
+    : (emp.itens || []).length ? emp.itens.map((e) => `<div class="card inset mb-14"><b>${esc(e.item)}</b> · ${esc(e.quantidade)}x
+        <div class="small muted">Retirado em ${esc(dataCompleta(e.data_saida))} · ${e.data_devolucao ? "devolvido em " + esc(dataCompleta(e.data_devolucao)) : "com o aluno"}</div></div>`).join("")
+    : `<p class="small muted">Nenhum instrumento emprestado.</p>`;
+
+  box.innerHTML = `<span class="eyebrow">${esc(a.nome)}</span>
+    <div class="section-head" style="margin-top:14px"><h2>Declaração de matrícula</h2></div>
+    <button class="btn block" type="button" data-decl>Gerar declaração (salvar em PDF)</button>
+    <div class="section-head" style="margin-top:18px"><h2>Autorizações</h2></div>${autHtml}
+    <div class="section-head" style="margin-top:18px"><h2>Instrumentos emprestados</h2></div>${empHtml}`;
+
+  box.querySelector("[data-decl]").addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
+    const r = await DB.servicoFamilia(a, "app_declaracao");
+    ev.currentTarget.disabled = false;
+    if (!r || r.erro) return toast(r?.erro || "Não foi possível gerar a declaração.");
+    abrirDeclaracao(r);
+  });
+  box.querySelectorAll("[data-aut]").forEach((f) => f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nome = f.querySelector("input").value.trim();
+    const btn = f.querySelector("button"); btn.disabled = true;
+    const r = await DB.servicoFamilia(a, "app_autorizar", { p_id: f.dataset.aut, p_nome: nome });
+    if (!r || r.erro) { btn.disabled = false; return toast(r?.erro || "Não foi possível registrar."); }
+    toast("Autorização registrada. Obrigado!");
+    carregarServicos(a, box);
+  }));
+}
+
+// Abre a declaração numa janela própria, pronta para "Salvar como PDF" pela impressora do aparelho
+function abrirDeclaracao(r) {
+  const linhas = r.turmas.map((t) => `<tr><td>${esc(t.turma)}</td><td>${esc(t.projeto)}</td><td>${(t.dias || []).map((d) => DIAS[d]).join(", ")}</td>
+    <td>${esc(t.inicio || "")}–${esc(t.fim || "")}</td><td>${esc(dataCompleta(t.entrada))}</td><td>${t.presencas}</td><td>${t.faltas}</td><td>${t.justificadas}</td><td>${t.aulas}</td></tr>`).join("");
+  const w = window.open("", "_blank");
+  if (!w) return toast("O navegador bloqueou a janela. Permita pop-ups para este site.");
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Declaração de matrícula</title>
+    <style>body{font-family:Georgia,serif;margin:40px;color:#111}h1{font-size:20px;text-align:center}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:18px}
+    td,th{border:1px solid #999;padding:6px;text-align:left}p{line-height:1.6;font-size:14px}.assina{margin-top:60px;text-align:center;font-size:13px}</style></head><body>
+    <h1>Declaração de matrícula</h1>
+    <p>Declaramos, para os devidos fins, que <b>${esc(r.aluno.nome)}</b>, nascido(a) em ${esc(dataCompleta(r.aluno.nascimento))}, matrícula <b>${esc(r.aluno.matricula)}</b>,
+    está matriculado(a) no Instituto Cultural das Montanhas nas turmas abaixo.</p>
+    <table><tr><th>Turma</th><th>Projeto</th><th>Dias</th><th>Horário</th><th>Entrada</th><th>Pres.</th><th>Faltas</th><th>Just.</th><th>Aulas</th></tr>${linhas}</table>
+    <p style="font-size:12px;color:#444">Assiduidade: presenças e justificadas sobre o total de aulas realizadas. Emitido em ${esc(r.emitido_em)}.</p>
+    <div class="assina">____________________________________<br>Secretaria do Instituto</div>
+    <script>window.onload=function(){setTimeout(function(){window.print();},300);};</script></body></html>`);
+  w.document.close();
 }
 
 function telaSobre() {
@@ -1149,8 +1257,8 @@ view.addEventListener("click", (e) => {
 
 /* ---------- Roteador ---------- */
 const ABAS = ["inicio", "aulas", "calendario", "van", "perfil"];
-const TITULOS = { projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
-const MAE = { projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
+const TITULOS = { servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
+const MAE = { servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
 
 function render() {
   if (pararVan) { pararVan(); pararVan = null; }
@@ -1174,7 +1282,7 @@ function render() {
     inicio: telaInicio, aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil,
     projetos: () => telaProjetos(params), projeto: () => telaProjeto(param),
     matricula: () => telaMatricula(params), noticias: telaNoticias, noticia: () => telaNoticia(decodeURIComponent(param || "")),
-    doar: telaDoar, ouvidoria: telaOuvidoria, sobre: telaSobre, privacidade: telaPrivacidade,
+    doar: telaDoar, ouvidoria: telaOuvidoria, servicos: telaServicos, sobre: telaSobre, privacidade: telaPrivacidade,
     entrar: () => telaPedirLogin("Digite a matrícula e o código do outro aluno.", "perfil"),
   };
   (telas[rota] || naoEncontrado)();

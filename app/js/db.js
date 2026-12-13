@@ -287,6 +287,13 @@ const DB = (() => {
       if (error) return { erro: "Não foi possível consultar agora." };
       return data;
     },
+    // Pesquisas abertas que este aluno ainda não respondeu
+    async pesquisasAbertas(aluno) {
+      return DB.servicoFamilia(aluno, "app_pesquisas_abertas");
+    },
+    async responderPesquisa(aluno, id, nota, comentario) {
+      return DB.servicoFamilia(aluno, "app_pesquisa_responder", { p_id: id, p_aluno: aluno.id, p_nota: nota, p_comentario: comentario || "" });
+    },
     // A família escolhe ou troca o ponto de embarque da van (o banco confere matrícula e código)
     async atualizarPontoVan(aluno, ponto) {
       return DB.servicoFamilia(aluno, "app_atualizar_ponto_van", { p_ponto: ponto });

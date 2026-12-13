@@ -749,3 +749,29 @@ input, select, textarea { font-size: 16px !important; }
   .hero.capa > h2 { clip-path: none; }
   .card { transition: none; }
 }
+
+/* Tamanho da letra (escolhido no Perfil) */
+html[data-letra="1"] #view { zoom: 1.12; }
+html[data-letra="2"] #view { zoom: 1.25; }
+.letra-btns { display: flex; gap: 8px; margin-top: 12px; }
+.letra-btns button { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: transparent; color: var(--text); font-weight: 700; }
+.letra-btns button[aria-pressed="true"] { background: linear-gradient(145deg, #ffe25a, #ffc814); color: #0e0f12; border-color: transparent; }
+
+/* Conquistas do aluno */
+.conq { margin-top: 12px; }
+.conq-card { padding: 14px; border-radius: 18px; background: var(--card, rgba(255,255,255,.04)); }
+.conq-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.conq-item { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); opacity: .55; animation: conq-surgir .5s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--k) * .08s); }
+.conq-item i { font-style: normal; font-size: 18px; line-height: 1; color: #6b6f78; }
+.conq-item b { display: block; font-size: 13px; }
+.conq-item small { font-size: 11px; color: var(--muted, #9aa0a8); }
+.conq-item.ok { opacity: 1; background: linear-gradient(145deg, rgba(255,226,90,.18), rgba(255,200,20,.08)); }
+.conq-item.ok i { color: #ffd24a; text-shadow: 0 0 10px rgba(255,210,74,.8); animation: conq-brilho 2.4s ease-in-out infinite; }
+@keyframes conq-surgir { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes conq-brilho { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+/* Pesquisa de satisfação */
+.nota-btns { display: flex; gap: 8px; }
+.nota-btns button { flex: 1; min-height: 46px; border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: transparent; color: var(--text); font-weight: 800; font-size: 16px; }
+.nota-btns button.on { background: linear-gradient(145deg, #ffe25a, #ffc814); color: #0e0f12; border-color: transparent; transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .conq-item, .conq-item i { animation: none !important; } }

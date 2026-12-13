@@ -771,3 +771,9 @@ html[data-letra="2"] #view { zoom: 1.25; }
 @keyframes conq-brilho { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 
 @media (prefers-reduced-motion: reduce) { .conq-item, .conq-item i { animation: none !important; } }
+
+/* Pesquisa de satisfação (respostas da família) */
+.pesq-card { padding: 16px; }
+.nota-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.nota-btns button { flex: 1 1 0; min-width: 40px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: transparent; color: var(--text); font-weight: 800; }
+.nota-btns button.on { background: linear-gradient(145deg, #ffe25a, #ffc814); color: #0e0f12; border-color: transparent; transform: scale(1.05); }

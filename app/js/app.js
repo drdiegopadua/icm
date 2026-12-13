@@ -860,7 +860,8 @@ function telaPerfil() {
             <select id="pt-${esc(a.id)}"><option value="" disabled ${ROTAS_VAN[ROTA_PADRAO].paradas.some((p) => p.nome === a.pontoVan) ? "" : "selected"}>Escolha seu ponto</option>${ROTAS_VAN[ROTA_PADRAO].paradas.filter((p) => !p.nome.startsWith("Sede") && !p.nome.startsWith("Instituto")).map((p) => `<option ${a.pontoVan === p.nome ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></div>
             <button class="btn gold block" type="submit">Salvar ponto</button></form></details>` : ""}
         </div>
-        <div class="conq" data-conq="${i}"></div>`).join("") : `<p class="muted small">Nenhum aluno cadastrado.</p>`}
+        <div class="conq" data-conq="${i}"></div>
+        <div class="pesq" data-pesq="${i}"></div>`).join("") : `<p class="muted small">Nenhum aluno cadastrado.</p>`}
       <a class="btn gold block" href="#/matricula">${icon("pen")} Nova matrícula</a>
       ${ehEquipe() ? "" : `<a class="btn ghost block" style="margin-top:12px" href="#/entrar">${icon("people")} Adicionar outro aluno</a>`}
     </section>
@@ -905,6 +906,8 @@ function telaPerfil() {
   ALUNOS.forEach((aluno, i) => {
     const conq = view.querySelector(`[data-conq="${i}"]`);
     if (conq) carregarConquistas(aluno, conq);
+    const pesq = view.querySelector(`[data-pesq="${i}"]`);
+    if (pesq) carregarPesquisas(aluno, pesq);
   });
   view.querySelectorAll("[data-ponto]").forEach((f) => f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -947,6 +950,51 @@ async function carregarConquistas(aluno, box) {
   box.innerHTML = `<div class="conq-card"><span class="eyebrow">Conquistas de ${esc(aluno.nome.split(" ")[0])}</span>
     <div class="conq-lista">${CONQUISTAS.map((c, k) => `<span class="conq-item ${c.ok(t) ? "ok" : ""}" style="--k:${k}">
       <i aria-hidden="true">${c.ok(t) ? "★" : "☆"}</i><span><b>${esc(c.nome)}</b><small>${c.ok(t) ? "Conquistada" : esc(c.dica)}</small></span></span>`).join("")}</div></div>`;
+}
+
+/* ----- Pesquisa de satisfação (a mesma do ICM; a resposta é anônima) ----- */
+const ESCALA_LABELS = ["Péssimo", "Ruim", "Regular", "Bom", "Ótimo"];
+async function carregarPesquisas(aluno, box) {
+  const r = await DB.pesquisasAbertas(aluno);
+  if (!r || r.erro || !(r.itens || []).length) return;
+  r.itens.forEach((p) => {
+    const valores = {};
+    const card = document.createElement("div");
+    card.className = "card pesq-card mb-14";
+    card.innerHTML = `<span class="eyebrow">Sua opinião</span>
+      <h3 style="margin:8px 0 12px">${esc(p.titulo)}</h3>
+      ${(p.perguntas || []).map((q, k) => `<div class="pesq-q" data-qid="${esc(q.id)}" data-tipo="${esc(q.tipo)}" style="margin-bottom:14px">
+        <div class="bold small" style="margin-bottom:8px">${k + 1}. ${esc(q.texto)}</div>
+        ${q.tipo === "nps" ? `<div class="nota-btns">${Array.from({ length: 11 }, (_, n) => `<button type="button" data-v="${n}">${n}</button>`).join("")}</div>
+          <div class="xs muted" style="display:flex;justify-content:space-between;margin-top:4px"><span>Nada provável</span><span>Muito provável</span></div>`
+        : q.tipo === "escala" ? `<div class="nota-btns">${ESCALA_LABELS.map((t, n) => `<button type="button" data-v="${n + 1}" title="${t}">${n + 1}</button>`).join("")}</div>
+          <div class="xs muted" style="margin-top:4px">${ESCALA_LABELS.join(" · ")}</div>`
+        : q.tipo === "sim_nao" ? `<div class="nota-btns"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div>`
+        : `<textarea class="input" rows="2" maxlength="500" placeholder="Opcional"></textarea>`}
+      </div>`).join("")}
+      <button class="btn gold block" type="button" data-enviar>Enviar resposta</button>`;
+    box.appendChild(card);
+    card.querySelectorAll(".pesq-q").forEach((el) => {
+      const qid = el.dataset.qid, tipo = el.dataset.tipo;
+      el.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => {
+        const v = b.dataset.v === "sim" || b.dataset.v === "nao" ? b.dataset.v : Number(b.dataset.v);
+        valores[qid] = v;
+        el.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("on", x === b));
+      }));
+      const ta = el.querySelector("textarea");
+      if (ta) ta.addEventListener("input", () => { valores[qid] = ta.value.trim(); });
+      el.dataset.tipo = tipo;
+    });
+    card.querySelector("[data-enviar]").addEventListener("click", async (ev) => {
+      const obrigatorias = [...card.querySelectorAll(".pesq-q")].filter((el) => el.dataset.tipo !== "texto");
+      if (obrigatorias.some((el) => valores[el.dataset.qid] === undefined)) return toast("Responda todas as perguntas.");
+      ev.currentTarget.disabled = true;
+      const res = await DB.responderPesquisa(aluno, p.id, valores);
+      if (!res || res.erro) { ev.currentTarget.disabled = false; return toast(res?.erro || "Não foi possível enviar agora."); }
+      toast("Obrigado por responder!");
+      card.remove();
+    });
+  });
 }
 
 /* ----- Projetos, notícias, doação, ouvidoria (conteúdo público) ----- */

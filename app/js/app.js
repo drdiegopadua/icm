@@ -860,8 +860,7 @@ function telaPerfil() {
             <select id="pt-${esc(a.id)}"><option value="" disabled ${ROTAS_VAN[ROTA_PADRAO].paradas.some((p) => p.nome === a.pontoVan) ? "" : "selected"}>Escolha seu ponto</option>${ROTAS_VAN[ROTA_PADRAO].paradas.filter((p) => !p.nome.startsWith("Sede") && !p.nome.startsWith("Instituto")).map((p) => `<option ${a.pontoVan === p.nome ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></div>
             <button class="btn gold block" type="submit">Salvar ponto</button></form></details>` : ""}
         </div>
-        <div class="conq" data-conq="${i}"></div>
-        <div class="pesq" data-pesq="${i}"></div>`).join("") : `<p class="muted small">Nenhum aluno cadastrado.</p>`}
+        <div class="conq" data-conq="${i}"></div>`).join("") : `<p class="muted small">Nenhum aluno cadastrado.</p>`}
       <a class="btn gold block" href="#/matricula">${icon("pen")} Nova matrícula</a>
       ${ehEquipe() ? "" : `<a class="btn ghost block" style="margin-top:12px" href="#/entrar">${icon("people")} Adicionar outro aluno</a>`}
     </section>
@@ -904,9 +903,8 @@ function telaPerfil() {
     telaPerfil();
   }));
   ALUNOS.forEach((aluno, i) => {
-    const conq = view.querySelector(`[data-conq="${i}"]`), pesq = view.querySelector(`[data-pesq="${i}"]`);
+    const conq = view.querySelector(`[data-conq="${i}"]`);
     if (conq) carregarConquistas(aluno, conq);
-    if (pesq) carregarPesquisas(aluno, pesq);
   });
   view.querySelectorAll("[data-ponto]").forEach((f) => f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -949,36 +947,6 @@ async function carregarConquistas(aluno, box) {
   box.innerHTML = `<div class="conq-card"><span class="eyebrow">Conquistas de ${esc(aluno.nome.split(" ")[0])}</span>
     <div class="conq-lista">${CONQUISTAS.map((c, k) => `<span class="conq-item ${c.ok(t) ? "ok" : ""}" style="--k:${k}">
       <i aria-hidden="true">${c.ok(t) ? "★" : "☆"}</i><span><b>${esc(c.nome)}</b><small>${c.ok(t) ? "Conquistada" : esc(c.dica)}</small></span></span>`).join("")}</div></div>`;
-}
-
-/* ----- Pesquisa rápida de satisfação ----- */
-async function carregarPesquisas(aluno, box) {
-  const r = await DB.pesquisasAbertas(aluno);
-  if (!r || r.erro || !(r.itens || []).length) return;
-  box.innerHTML = r.itens.map((p) => `<div class="card pesq-card mb-14" data-p="${esc(p.id)}">
-    <span class="eyebrow">Sua opinião · ${esc(aluno.nome.split(" ")[0])}</span>
-    <h3 style="margin:8px 0 4px">${esc(p.titulo)}</h3>
-    <p class="small muted" style="margin:0 0 12px">${esc(p.pergunta)}</p>
-    <div class="nota-btns" role="radiogroup" aria-label="Nota de 1 a 5">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="false" data-nota="${n}">${n}</button>`).join("")}</div>
-    <textarea class="input" rows="2" maxlength="500" placeholder="Quer deixar um comentário? (opcional)" style="margin-top:10px"></textarea>
-    <button class="btn gold block" type="button" data-enviar disabled style="margin-top:10px">Enviar resposta</button>
-  </div>`).join("");
-  box.querySelectorAll(".pesq-card").forEach((card) => {
-    let nota = null;
-    const btn = card.querySelector("[data-enviar]");
-    card.querySelectorAll("[data-nota]").forEach((b) => b.addEventListener("click", () => {
-      nota = Number(b.dataset.nota);
-      card.querySelectorAll("[data-nota]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
-      btn.disabled = false;
-    }));
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      const res = await DB.responderPesquisa(aluno, card.dataset.p, nota, card.querySelector("textarea").value.trim());
-      if (!res || res.erro) { btn.disabled = false; return toast(res?.erro || "Não foi possível enviar agora."); }
-      toast("Obrigado por responder!");
-      card.remove();
-    });
-  });
 }
 
 /* ----- Projetos, notícias, doação, ouvidoria (conteúdo público) ----- */

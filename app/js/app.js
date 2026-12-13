@@ -378,6 +378,7 @@ function telaAulas() {
               <p>${icon("pin")} ${esc(t.local)}</p>${t.professor ? `<p>${icon("user")} ${esc(t.professor)}</p>` : ""}</div></div>`).join("")
         : `<div class="card inset folga">${icon("mountain")}<div><b>Dia livre</b><br><span class="small muted">Nenhuma aula de ${esc(aluno.nome.split(" ")[0])} neste dia.</span></div></div>`}
 
+      <div id="avisos-aula"></div>
       <section class="section">
         <div class="section-head"><h2>Grade semanal</h2></div>
         <div class="grade">${[1, 2, 3, 4, 5, 6].map((wd) => {
@@ -401,6 +402,7 @@ function telaAulas() {
       ${modoNote()}`;
 
     view.querySelectorAll("[data-dia]").forEach((b) => b.addEventListener("click", () => { dia = Number(b.dataset.dia); render(); }));
+    desenharAvisosAula(aluno, d, aulas);
     ligarSeletorAluno(render);
     if (cats.length) {
       Promise.all(cats.map((c) => buscarNoticias({ categoria: c, limit: 3 }).catch(() => [])))
@@ -423,6 +425,53 @@ function altitude(aluno) {
   return `<div class="alt-num"><strong>${pct}%</strong><span>de presença em ${esc(f.ano || "")}</span></div>
           <div class="alt-meta"><span class="chip ${pct >= 75 ? "gold" : ""}">${pct >= 75 ? "Sem alertas" : "Atenção às faltas"}</span><span class="small muted">${f.P || 0} presença${f.P === 1 ? "" : "s"} · ${f.F || 0} falta${f.F === 1 ? "" : "s"}${f.J ? ` · ${f.J} justificada${f.J === 1 ? "" : "s"}` : ""}</span></div>`;
 }
+
+/* ----- Aviso de ausência: a família avisa antes da aula (até 14 dias) ----- */
+const MOTIVOS_AUSENCIA = ["Doença", "Consulta ou exame", "Compromisso familiar", "Trabalho", "Viagem", "Outro motivo"];
+async function desenharAvisosAula(aluno, d, aulas) {
+  const box = document.getElementById("avisos-aula");
+  if (!box || !aluno || !aulas.length) return;
+  const dataIso = iso(d);
+  const limite = hoje(); limite.setDate(limite.getDate() + 14);
+  const podeAvisar = dataIso >= iso(hoje()) && dataIso <= iso(limite);
+  if (!podeAvisar) { box.innerHTML = ""; return; }
+  const r = await DB.avisosAusencia(aluno);
+  if (!box.isConnected) return;
+  const avisos = (r && r.itens) || [];
+  box.innerHTML = `<section class="section">${aulas.map((t) => {
+    const av = avisos.find((x) => x.turma_id === t.id && x.data === dataIso);
+    if (av) return `<div class="card inset small" style="margin-bottom:10px">Você avisou que não vai à <b>${esc(t.nome)}</b>${av.motivo ? ` · ${esc(av.motivo)}` : ""}.</div>`;
+    return `<form class="card inset" data-aviso="${esc(t.id)}" style="margin-bottom:10px">
+      <div class="small bold" style="margin-bottom:8px">Não vai à ${esc(t.nome)} neste dia?</div>
+      <select class="input" aria-label="Motivo da ausência"><option value="">Escolha o motivo</option>${MOTIVOS_AUSENCIA.map((m) => `<option>${esc(m)}</option>`).join("")}</select>
+      <button class="btn block" style="margin-top:10px" type="submit">Avisar a escola</button>
+    </form>`;
+  }).join("")}</section>`;
+  box.querySelectorAll("[data-aviso]").forEach((form) => form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const motivo = form.querySelector("select").value;
+    if (!motivo) return toast("Escolha o motivo.");
+    const btn = form.querySelector("button"); btn.disabled = true;
+    const res = await DB.avisarAusencia(aluno, form.dataset.aviso, dataIso, motivo);
+    if (!res || res.erro) { btn.disabled = false; return toast(res?.erro || "Não foi possível enviar agora."); }
+    toast("Aviso enviado. Obrigado!");
+    desenharAvisosAula(aluno, d, aulas);
+  }));
+}
+
+/* ----- Perguntas frequentes (só o que o próprio App faz) ----- */
+const FAQ = [
+  { p: "Como vejo as minhas aulas?", r: "Em Aulas, escolha o dia da semana. A grade semanal mostra os horários de todas as turmas do aluno." },
+  { p: "Como aviso que não vou à aula?", r: "Em Aulas, no dia da aula, escolha o motivo e toque em Avisar a escola. Vale para os próximos 14 dias, até o começo da aula." },
+  { p: "Como justifico uma falta?", r: "Em Aulas, toque na falta que deseja justificar, escreva o motivo e envie." },
+  { p: "Como troco o ponto da van?", r: "No Perfil, em Trocar ponto de embarque, escolha o novo ponto e toque em Salvar." },
+  { p: "Como acompanho a van?", r: "Em Van, o trajeto aparece no mapa. Com os avisos no celular ativados, você recebe um aviso quando a van se aproxima do seu ponto." },
+  { p: "Como atualizo telefone ou endereço?", r: "No Perfil, em Atualizar cadastro. A secretaria confere e atualiza o cadastro." },
+  { p: "Como peço a declaração de matrícula?", r: "No Perfil, em Serviços da família, toque em Declaração de matrícula." },
+  { p: "Como faço uma reclamação ou sugestão?", r: "Em Ouvidoria. Você recebe um número de protocolo para acompanhar a resposta." },
+  { p: "As pesquisas são anônimas?", r: "Sim. As respostas são enviadas sem nome nem matrícula, e o Instituto só vê o conjunto." },
+  { p: "Como mudo o tamanho da letra?", r: "No Perfil, em Tamanho da letra, escolha Normal, Maior ou Muito maior." }
+];
 
 function seletorAluno() {
   if (ALUNOS.length < 2) return `<div class="aluno-head"><span class="avatar">${esc(alunoAtual().nome[0])}</span><div><b>${esc(alunoAtual().nome)}</b><span class="small muted">${esc(alunoAtual().matricula)}</span></div></div>`;
@@ -875,6 +924,27 @@ function telaPerfil() {
       </div>
     </section>
     <section class="section">
+      <div class="card"><span class="eyebrow">Atualizar cadastro</span>
+        <p class="small muted" style="margin:6px 0 14px">Preencha só o que mudou. A secretaria confere e atualiza o cadastro.</p>
+        <form data-cadastro>
+          <label class="small bold">Telefone do responsável<input class="input" name="responsavel.telefone" inputmode="tel" maxlength="20" placeholder="(27) 99999-9999"></label>
+          <label class="small bold" style="margin-top:10px">CEP<input class="input" name="endereco.cep" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
+          <label class="small bold" style="margin-top:10px">Logradouro (rua)<input class="input" name="endereco.logradouro" maxlength="120"></label>
+          <label class="small bold" style="margin-top:10px">Número<input class="input" name="endereco.numero" maxlength="20"></label>
+          <label class="small bold" style="margin-top:10px">Bairro<input class="input" name="endereco.bairro" maxlength="120"></label>
+          <label class="small bold" style="margin-top:10px">Escola<input class="input" name="escolaridade.escola" maxlength="120"></label>
+          <button class="btn block" style="margin-top:14px" type="submit">Enviar para a secretaria</button>
+          <p class="small muted" data-cadastro-msg aria-live="polite" style="margin:10px 0 0"></p>
+        </form>
+      </div>
+    </section>
+    <section class="section">
+      <div class="card"><span class="eyebrow">Perguntas frequentes</span>
+        <input class="input" type="search" data-faq-busca placeholder="Buscar: van, falta, cadastro…" aria-label="Buscar nas perguntas" style="margin:10px 0 6px">
+        <div data-faq>${FAQ.map((f) => `<details class="faq-item"><summary>${esc(f.p)}</summary><p class="small muted">${esc(f.r)}</p></details>`).join("")}</div>
+      </div>
+    </section>
+    <section class="section">
       <a class="card row-between" href="#/servicos" style="gap:14px"><div><b>Serviços da família</b><div class="small muted">Declaração de matrícula, autorizações e instrumentos</div></div>${icon("chev", 'class="chev"')}</a>
     </section>
     <section class="section">
@@ -898,6 +968,22 @@ function telaPerfil() {
     </section>
     ${modoNote()}`;
   view.querySelector("[data-push]")?.addEventListener("click", ativarAvisos);
+  view.querySelector("[data-faq-busca]")?.addEventListener("input", (ev) => {
+    const q = ev.target.value.trim().toLowerCase();
+    view.querySelectorAll(".faq-item").forEach((el) => { el.style.display = !q || el.textContent.toLowerCase().includes(q) ? "" : "none"; });
+  });
+  view.querySelector("[data-cadastro]")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget, msg = form.querySelector("[data-cadastro-msg]"), btn = form.querySelector("button");
+    const campos = {};
+    form.querySelectorAll("input[name]").forEach((i) => { const v = i.value.trim(); if (v) campos[i.name] = v; });
+    if (!Object.keys(campos).length) { msg.textContent = "Preencha pelo menos um campo."; return; }
+    btn.disabled = true; msg.textContent = "Enviando…";
+    const res = await DB.solicitarAtualizacao(alunoAtual(), campos);
+    btn.disabled = false;
+    if (!res || res.erro) { msg.textContent = res?.erro || "Não foi possível enviar agora."; return; }
+    form.reset(); msg.textContent = "Pedido enviado. A secretaria vai confirmar.";
+  });
   view.querySelectorAll("[data-letra]").forEach((b) => b.addEventListener("click", () => {
     localStorage.setItem("icm.letra", b.dataset.letra);
     aplicarLetra();

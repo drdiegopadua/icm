@@ -777,3 +777,9 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .nota-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .nota-btns button { flex: 1 1 0; min-width: 40px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: transparent; color: var(--text); font-weight: 800; }
 .nota-btns button.on { background: linear-gradient(145deg, #ffe25a, #ffc814); color: #0e0f12; border-color: transparent; transform: scale(1.05); }
+
+/* Perguntas frequentes e atualização de cadastro */
+.faq-item { border-top: 1px solid var(--line, rgba(255,255,255,.12)); padding: 12px 0; }
+.faq-item summary { cursor: pointer; font-weight: 700; list-style: none; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item p { margin: 8px 0 0; }

@@ -294,6 +294,17 @@ const DB = (() => {
     async responderPesquisa(aluno, id, valores) {
       return DB.servicoFamilia(aluno, "app_pesquisa_responder", { p_id: id, p_aluno: aluno.id, p_valores: valores });
     },
+    // Avisos de ausência já enviados por este aluno (próximos dias)
+    async avisosAusencia(aluno) {
+      return DB.servicoFamilia(aluno, "app_avisos_ausencia");
+    },
+    async avisarAusencia(aluno, turmaId, data, motivo) {
+      return DB.servicoFamilia(aluno, "app_avisar_ausencia", { p_aluno: aluno.id, p_turma: turmaId, p_data: data, p_motivo: motivo });
+    },
+    // Pedido de mudança de cadastro: só vai para a secretaria aprovar
+    async solicitarAtualizacao(aluno, campos) {
+      return DB.servicoFamilia(aluno, "app_solicitar_atualizacao", { p_aluno: aluno.id, p_campos: campos });
+    },
     // A família escolhe ou troca o ponto de embarque da van (o banco confere matrícula e código)
     async atualizarPontoVan(aluno, ponto) {
       return DB.servicoFamilia(aluno, "app_atualizar_ponto_van", { p_ponto: ponto });

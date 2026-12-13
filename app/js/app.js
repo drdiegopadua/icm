@@ -226,25 +226,8 @@ function telaInicio() {
     <section class="hero hero-serra capa">
       <img src="img/capa-orquestra.jpg" alt="" fetchpriority="high" decoding="async">
       ${notasHtml()}
-      <svg class="capa-inst" viewBox="0 0 420 200" aria-hidden="true">
-        <path d="M22 86 L8 80 L8 112 L22 106 Z"/>
-        <path d="M22 92 L270 92 M22 100 L270 100"/>
-        <path class="cap-bell" d="M270 88 L300 86 Q360 80 410 30 L410 162 Q360 112 300 106 L270 104 Z"/>
-        <path d="M90 100 L90 140 Q90 160 112 160 L250 160 Q272 160 272 140 L272 104"/>
-        <path d="M60 92 L60 60 Q60 44 78 44 L120 44"/>
-        <path d="M140 60 L140 140 M175 60 L175 140 M210 60 L210 140"/>
-        <path class="thin" d="M392 40 Q378 96 392 152"/>
-        <g class="cap-valve" style="--vd:0s"><circle cx="140" cy="44" r="10"/></g>
-        <g class="cap-valve" style="--vd:.5s"><circle cx="175" cy="44" r="10"/></g>
-        <g class="cap-valve" style="--vd:1s"><circle cx="210" cy="44" r="10"/></g>
-        <g transform="translate(395 96)">
-          <text style="--x:40px;--y:-190px;--r:15deg;--dl:0s;font-size:40px">♪</text>
-          <text style="--x:70px;--y:-120px;--r:20deg;--dl:1.2s;font-size:46px">♫</text>
-          <text style="--x:-30px;--y:-230px;--r:-10deg;--dl:2.4s;font-size:34px">♪</text>
-        </g>
-      </svg>
       <span class="eyebrow">${nome ? `Olá, ${esc(nome)}` : "Nas trilhas da cultura"}</span>
-      <h2>Transformando vidas nas <em>montanhas capixabas.</em></h2>
+      <h2>Transformando vidas nas<br><em>montanhas capixabas.</em></h2>
       <p>Música, coral, orquestra e esporte — gratuitos, em Afonso Cláudio.</p>
       ${serra("serra-hero")}
     </section>

@@ -678,7 +678,7 @@ input, select, textarea { font-size: 16px !important; }
 }
 .hero.capa .eyebrow { font-size: 11px; color: #f7dd9a; text-shadow: 0 0 12px rgba(0,0,0,1), 0 1px 3px rgba(0,0,0,1); }
 .hero.capa h2 {
-  display: block; width: fit-content; max-width: 100%; margin: 6px 0 0; font-size: 25px; font-weight: 900; line-height: 1.35;
+  display: block; width: fit-content; max-width: 100%; margin: 6px 0 0; font-size: clamp(16px, 5vw, 20px); font-weight: 900; line-height: 1.35;
   text-transform: uppercase; letter-spacing: .01em; color: #0e0f12;
   background: linear-gradient(145deg, rgba(255,226,90,.82), rgba(255,200,20,.62));
   backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4);
@@ -749,15 +749,3 @@ input, select, textarea { font-size: 16px !important; }
   .hero.capa > h2 { clip-path: none; }
   .card { transition: none; }
 }
-
-/* Instrumento em linha dourada sobre a capa (estilo do recital de Natal) */
-.hero.capa .capa-inst { position: absolute; top: 30%; right: -8%; width: 72%; max-width: 330px; z-index: 1; pointer-events: none; overflow: visible; filter: drop-shadow(0 0 14px rgba(227,194,126,.45)); opacity: .9; }
-.hero.capa .capa-inst path, .hero.capa .capa-inst circle { fill: none; stroke: #f2d48f; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.hero.capa .capa-inst .thin { stroke-width: 1.4; }
-.hero.capa .capa-inst .cap-valve { transform-box: fill-box; transform-origin: center; animation: capa-valvula 2.4s ease-in-out infinite; animation-delay: var(--vd); }
-@keyframes capa-valvula { 0%,100% { transform: none; } 6%,26% { transform: translateY(7px); } 32% { transform: none; } }
-.hero.capa .capa-inst .cap-bell { animation: capa-sino 2.4s ease-in-out infinite; }
-@keyframes capa-sino { 0%,100% { filter: none; } 50% { filter: drop-shadow(0 0 10px rgba(255,241,200,.9)); } }
-.hero.capa .capa-inst text { opacity: 0; fill: #f7e2ad; text-anchor: middle; transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 6px rgba(247,226,173,.8)); animation: capa-nota 3.6s ease-out infinite; animation-delay: calc(.8s + var(--dl)); }
-@keyframes capa-nota { 0% { opacity: 0; transform: translate(0,0) scale(.3); } 12% { opacity: 1; } 70% { opacity: .85; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.25) rotate(var(--r)); } }
-@media (prefers-reduced-motion: reduce) { .hero.capa .capa-inst * { animation: none !important; } .hero.capa .capa-inst text { opacity: 0; } }

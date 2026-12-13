@@ -352,7 +352,8 @@
     },
 
     // Paradas da van (as mesmas do mapa do app)
-    PONTOS_VAN: ['João Valim', 'Campo Vinte', 'Bela Vista', 'São Vicente', 'Vila Nova', 'Centro', 'Boa Fé', 'Colina do Cruzeiro', 'Grama', 'Sede (Campo 21)'],
+    // Mesmos nomes das paradas da rota da van no app (app/js/rota.js, rota grama-sede)
+    PONTOS_VAN: ['Pracinha da Grama', 'Escola Idolino (Grama)', 'INSS', 'Rodoviária de Afonso Cláudio', 'Comercial Humberto (antiga banca de revistas)', 'Banco do Brasil', 'Igreja Maranata', 'Pousada Pingos (São Vicente)', 'Praça do São Vicente', 'Igreja Católica (São Vicente)', 'Comercial Delpupo', 'Rotatória do Campo 20 (Mercearia Ideal)', 'Bar Castanheira', 'Bar do Ademir'],
 
     CORES_PROJETO: ['#8b5cf6', '#2563eb', '#0891b2', '#10b981', '#65a30d', '#eab308', '#f97316', '#ef4444', '#ec4899', '#9f1239', '#92400e', '#475569'],
 

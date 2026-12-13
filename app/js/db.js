@@ -287,6 +287,10 @@ const DB = (() => {
       if (error) return { erro: "Não foi possível consultar agora." };
       return data;
     },
+    // A família escolhe ou troca o ponto de embarque da van (o banco confere matrícula e código)
+    async atualizarPontoVan(aluno, ponto) {
+      return DB.servicoFamilia(aluno, "app_atualizar_ponto_van", { p_ponto: ponto });
+    },
     // Chama uma função da família (matrícula + código); devolve { erro } ou o resultado
     async servicoFamilia(aluno, funcao, extra = {}) {
       const cred = credenciais().find((c) => aluno && c.m === String(aluno.matricula || "").toUpperCase());

@@ -701,7 +701,7 @@ function telaMatricula(params) {
       <div id="m-turmas" class="turma-opcoes"></div>`,
     3: () => `
       <div class="field"><label>Vai usar a van gratuita?</label><div class="pills" data-bool="usaVan"><button type="button" class="${d.usaVan ? "on" : ""}" data-v="1">Sim</button><button type="button" class="${!d.usaVan ? "on" : ""}" data-v="0">Não</button></div></div>
-      <div class="field" id="m-ponto-wrap" ${d.usaVan ? "" : "hidden"}><label for="m-ponto">Ponto de embarque</label><select id="m-ponto">${ROTAS_VAN[ROTA_PADRAO].paradas.filter((p) => !p.nome.startsWith("Sede")).map((p) => `<option ${d.pontoVan === p.nome ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></div>`,
+      <div class="field" id="m-ponto-wrap" ${d.usaVan ? "" : "hidden"}><label for="m-ponto">Ponto de embarque</label><select id="m-ponto">${ROTAS_VAN[ROTA_PADRAO].paradas.filter((p) => !p.nome.startsWith("Sede") && !p.nome.startsWith("Instituto")).map((p) => `<option ${d.pontoVan === p.nome ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></div>`,
     4: () => `
       <label class="check"><input type="checkbox" id="m-lgpd" ${d.aceiteLgpd ? "checked" : ""}><span>Li e aceito o <a href="#/privacidade" target="_blank">termo de uso de dados</a>. Os dados servem só para a matrícula, frequência, transporte e prestação de contas dos projetos (LGPD).</span></label>
       <label class="check"><input type="checkbox" id="m-img" ${d.autorizaImagem ? "checked" : ""}><span>Autorizo o uso de imagem do aluno em fotos e vídeos de divulgação do Instituto. <em>(opcional)</em></span></label>
@@ -855,6 +855,10 @@ function telaPerfil() {
           <div class="id-sub">${a.turmas.map((t) => esc(turma(t)?.nome || "")).join(" · ")}</div>
           <div class="id-bottom"><div><small>Matrícula</small><b>${esc(a.matricula)}</b>${a.usaVan ? `<small style="margin-top:10px">Van</small><b style="color:var(--text)">${esc(a.pontoVan)}</b>` : ""}</div>
           ${a.status === "ativa" ? `<div class="qr" aria-label="QR da carteirinha">${qrFake(a.matricula)}</div>` : ""}</div>
+          ${a.usaVan ? `<details class="ponto-troca" style="margin-top:12px"><summary class="small"><b>Trocar ponto de embarque</b></summary>
+            <form data-ponto="${esc(a.id)}" style="margin-top:10px"><div class="field"><label for="pt-${esc(a.id)}">Ponto de embarque</label>
+            <select id="pt-${esc(a.id)}"><option value="" disabled ${ROTAS_VAN[ROTA_PADRAO].paradas.some((p) => p.nome === a.pontoVan) ? "" : "selected"}>Escolha seu ponto</option>${ROTAS_VAN[ROTA_PADRAO].paradas.filter((p) => !p.nome.startsWith("Sede") && !p.nome.startsWith("Instituto")).map((p) => `<option ${a.pontoVan === p.nome ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></div>
+            <button class="btn gold block" type="submit">Salvar ponto</button></form></details>` : ""}
         </div>`).join("") : `<p class="muted small">Nenhum aluno cadastrado.</p>`}
       <a class="btn gold block" href="#/matricula">${icon("pen")} Nova matrícula</a>
       ${ehEquipe() ? "" : `<a class="btn ghost block" style="margin-top:12px" href="#/entrar">${icon("people")} Adicionar outro aluno</a>`}
@@ -883,6 +887,19 @@ function telaPerfil() {
     </section>
     ${modoNote()}`;
   view.querySelector("[data-push]")?.addEventListener("click", ativarAvisos);
+  view.querySelectorAll("[data-ponto]").forEach((f) => f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const aluno = ALUNOS.find((x) => x.id === f.dataset.ponto);
+    const ponto = f.querySelector("select").value;
+    if (!ponto) return toast("Escolha o seu ponto de embarque.");
+    const btn = f.querySelector("button"); btn.disabled = true;
+    const r = await DB.atualizarPontoVan(aluno, ponto);
+    btn.disabled = false;
+    if (!r || r.erro) return toast(r?.erro || "Não foi possível salvar o ponto.");
+    aluno.pontoVan = ponto;
+    toast("Ponto de embarque atualizado");
+    telaPerfil();
+  }));
   view.querySelector("[data-sair]").addEventListener("click", async (e) => {
     e.preventDefault();
     await DB.sair(); await carregarSessao();

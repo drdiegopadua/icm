@@ -783,3 +783,9 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .faq-item summary { cursor: pointer; font-weight: 700; list-style: none; }
 .faq-item summary::-webkit-details-marker { display: none; }
 .faq-item p { margin: 8px 0 0; }
+
+/* Formulário de atualização de cadastro: um campo por linha, rótulo acima */
+.cad-form label { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 700; }
+.cad-form input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.14)); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-weight: 500; }
+.cad-form input::placeholder { color: rgba(255,255,255,.4); }
+.cad-form input:focus { outline: 2px solid var(--gold, #ffc814); outline-offset: 1px; }

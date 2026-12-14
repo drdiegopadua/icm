@@ -926,14 +926,14 @@ function telaPerfil() {
     <section class="section">
       <div class="card"><span class="eyebrow">Atualizar cadastro</span>
         <p class="small muted" style="margin:6px 0 14px">Preencha só o que mudou. A secretaria confere e atualiza o cadastro.</p>
-        <form data-cadastro>
-          <label class="small bold">Telefone do responsável<input class="input" name="responsavel.telefone" inputmode="tel" maxlength="20" placeholder="(27) 99999-9999"></label>
-          <label class="small bold" style="margin-top:10px">CEP<input class="input" name="endereco.cep" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
-          <label class="small bold" style="margin-top:10px">Logradouro (rua)<input class="input" name="endereco.logradouro" maxlength="120"></label>
-          <label class="small bold" style="margin-top:10px">Número<input class="input" name="endereco.numero" maxlength="20"></label>
-          <label class="small bold" style="margin-top:10px">Bairro<input class="input" name="endereco.bairro" maxlength="120"></label>
-          <label class="small bold" style="margin-top:10px">Escola<input class="input" name="escolaridade.escola" maxlength="120"></label>
-          <button class="btn block" style="margin-top:14px" type="submit">Enviar para a secretaria</button>
+        <form data-cadastro class="cad-form">
+          <label>Telefone do responsável<input name="responsavel.telefone" inputmode="tel" maxlength="20" placeholder="(27) 99999-9999"></label>
+          <label>CEP<input name="endereco.cep" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
+          <label>Logradouro (rua)<input name="endereco.logradouro" maxlength="120"></label>
+          <label>Número<input name="endereco.numero" maxlength="20"></label>
+          <label>Bairro<input name="endereco.bairro" maxlength="120"></label>
+          <label>Escola<input name="escolaridade.escola" maxlength="120"></label>
+          <button class="btn block" style="margin-top:16px" type="submit">Enviar para a secretaria</button>
           <p class="small muted" data-cadastro-msg aria-live="polite" style="margin:10px 0 0"></p>
         </form>
       </div>

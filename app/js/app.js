@@ -640,6 +640,8 @@ async function telaVan() {
   };
 
   if (ehEquipe()) painelRota();
+  // Equipe: ao trocar a rota no seletor, o mapa mostra o trajeto escolhido (antes só mudava ao iniciar)
+  view.addEventListener("change", (ev) => { if (ev.target.id === "sel-rota" && ROTAS_VAN[ev.target.value]) desenharRota(ev.target.value); });
 
   pararVan = DB.assinarVan((pos) => {
     if (!$("#mapa")) return;

@@ -579,6 +579,7 @@ async function telaVan() {
     <div class="mapa-wrap"><div id="mapa" class="mapa" role="img" aria-label="Mapa de Afonso Cláudio com a posição da van"></div>
       <div class="mapa-status" id="van-status">${icon("bus")}<span>Localizando a van…</span></div></div>
     ${ehEquipe() ? `<div class="card painel-rota mt-16" id="painel-rota"><div class="skeleton" style="height:90px"></div></div>` : ""}
+    ${ehEquipe() ? guiaMotorista() : ""}
     <div class="card eta-card mt-16">
       <div><span class="eyebrow" id="eta-ponto">${aluno.pontoVan ? `Seu ponto · ${esc(aluno.pontoVan)}` : "Destino"}</span><div class="eta-num" id="eta">—</div><div class="small muted" id="eta-sub">aguardando a van</div></div>
       <div class="eta-ico">${icon("pin")}</div>
@@ -676,6 +677,42 @@ async function telaVan() {
       li.querySelector("span").textContent = i < idx ? "passou" : `~${faltaMin(i)} min`;
     });
   }, aluno);
+}
+
+/* ----- Guia do motorista: como funciona a van e como ligar o celular ----- */
+function guiaMotorista() {
+  const passos = (lista) => `<ol class="guia-passos">${lista.map((t) => `<li>${t}</li>`).join("")}</ol>`;
+  return `<details class="card guia-van mt-16">
+    <summary><span class="eyebrow">Motorista · como funciona a van</span></summary>
+    <div class="guia-corpo">
+      <p class="small muted">A van aparece para as famílias só enquanto a rota estiver iniciada no app e o celular estiver enviando a localização.</p>
+      <h4>1. Antes de sair</h4>
+      ${passos([
+        "Instale o app gratuito <b>Traccar Client</b> no celular (Play Store no Android ou App Store no iPhone).",
+        "Peça à coordenação o <b>código do aparelho</b>. Ele é pessoal, aparece uma vez só e não deve ser passado a outra pessoa.",
+        "No Traccar Client, preencha: <b>Device identifier</b> = o código do aparelho; <b>Server URL</b> = <code>https://syzqaxqwzgcjompqlhjg.supabase.co/functions/v1/van-posicao</code>; <b>Frequency</b> = 10 segundos; <b>Distance</b> = 0; <b>Accuracy</b> = High.",
+        "Dê permissão de localização <b>o tempo todo</b> e desative a economia de bateria para o Traccar Client.",
+      ])}
+      <h4>2. Ao sair</h4>
+      ${passos([
+        "Aqui no app, na aba Van, escolha a rota (ida ou volta) e toque em <b>Iniciar rota</b>.",
+        "Ligue o <b>Traccar Client</b> no botão de envio. A van aparece no mapa das famílias.",
+      ])}
+      <h4>3. Ao chegar</h4>
+      ${passos([
+        "Toque em <b>Encerrar rota</b> aqui no app. A van some do mapa das famílias na hora.",
+        "Desligue o Traccar Client.",
+      ])}
+      <h4>Se algo der errado</h4>
+      <ul class="guia-passos">
+        <li><b>“Aguardando o GPS”:</b> confira se o Traccar Client está ligado e com a localização liberada.</li>
+        <li><b>“Último sinal há X min”:</b> o celular perdeu o sinal ou o GPS. Desligue e ligue o Traccar Client.</li>
+        <li><b>Van não aparece para as famílias:</b> confira se a rota foi iniciada aqui no app. Sem rota iniciada, o GPS é ignorado.</li>
+        <li><b>Celular perdido ou trocado:</b> avise a coordenação para bloquear o código do aparelho.</li>
+      </ul>
+      <p class="small muted">Não é preciso fazer login no Traccar Client. A posição só é guardada atual, sem histórico do trajeto.</p>
+    </div>
+  </details>`;
 }
 
 /* ----- Painel do transporte: iniciar e encerrar rota ----- */

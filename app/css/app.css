@@ -789,3 +789,11 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .cad-form input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.14)); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-weight: 500; }
 .cad-form input::placeholder { color: rgba(255,255,255,.4); }
 .cad-form input:focus { outline: 2px solid var(--gold, #ffc814); outline-offset: 1px; }
+
+/* Guia do motorista (aba Van, equipe) */
+.guia-van summary { cursor: pointer; list-style: none; }
+.guia-van summary::-webkit-details-marker { display: none; }
+.guia-corpo h4 { margin: 14px 0 6px; font-size: 14px; }
+.guia-passos { margin: 0 0 6px 18px; padding: 0; font-size: 13px; line-height: 1.5; }
+.guia-passos li { margin-bottom: 6px; }
+.guia-van code { font-size: 12px; word-break: break-all; }

@@ -461,6 +461,7 @@ span.ag-chip { display: inline-block; }
 .tn-drop {
   position: absolute; top: calc(100% + 10px); left: 50%; transform: translate(-50%, 6px); min-width: 290px; padding: 8px;
   border-radius: 20px; background: var(--surface); box-shadow: var(--sh-out-lg); border: var(--b-1) solid var(--line);
+  max-height: calc(100vh - 110px); overflow-y: auto; overscroll-behavior: contain;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .18s var(--ease), transform .18s var(--ease), visibility .18s; z-index: 40;
 }
 .tn-grupo.aberto .tn-drop, .tn-user.aberto .tn-drop { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
@@ -530,7 +531,7 @@ span.ag-chip { display: inline-block; }
   .tn-grupo-btn .tn-seta { margin-left: auto; }
   .tn-menu .tn-ponto { position: static; order: 2; margin-left: 2px; }
   .tn-grupo-btn .tn-seta { order: 3; }
-  .tn-menu .tn-drop { position: static; transform: none; min-width: 0; box-shadow: none; border: 0; padding: 0 0 6px 14px; display: none; opacity: 1; visibility: visible; pointer-events: auto; background: transparent; }
+  .tn-menu .tn-drop { position: static; transform: none; min-width: 0; max-height: none; overflow: visible; box-shadow: none; border: 0; padding: 0 0 6px 14px; display: none; opacity: 1; visibility: visible; pointer-events: auto; background: transparent; }
   .tn-menu .tn-grupo.aberto .tn-drop { display: block; transform: none; }
   .app-topo .main { padding: 12px 16px 40px; }
 }

@@ -171,7 +171,7 @@
     '#/gestao-pedagogica': 'Acompanhamento', '#/pendencias': 'Acompanhamento', '#/rotina': 'Acompanhamento',
     '#/turmas': 'Turmas e alunos', '#/projetos': 'Projetos e recursos', '#/impacto': 'Projetos e recursos', '#/grade-semanal': 'Turmas e alunos', '#/mapa-atendidos': 'Turmas e alunos',
     '#/eventos': 'Eventos e calendário', '#/agenda': 'Eventos e calendário', '#/calendario-letivo': 'Eventos e calendário',
-    '#/financeiro': 'Projetos e recursos', '#/bolsistas': 'Pessoas e acessos', '#/compras': 'Administrativo', '#/patrimonio': 'Administrativo', '#/estoque': 'Administrativo',
+    '#/conselho': 'Projetos e recursos', '#/financeiro': 'Projetos e recursos', '#/bolsistas': 'Pessoas e acessos', '#/compras': 'Administrativo', '#/patrimonio': 'Administrativo', '#/estoque': 'Administrativo',
     '#/equipe': 'Pessoas e acessos', '#/assinaturas-equipe': 'Pessoas e acessos', '#/usuarios': 'Pessoas e acessos',
     '#/auditoria': 'Sistema', '#/importar': 'Sistema', '#/dados': 'Sistema', '#/config': 'Sistema'
   };

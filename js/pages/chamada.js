@@ -65,19 +65,33 @@
       const ov = document.createElement('div'); ov.className = 'report-viewer chamada-full';
       ov.innerHTML = `<div class="report-toolbar"><button class="btn btn-sm" data-x>${I('arrowLeft', 16)} Voltar</button><div class="title truncate">${esc(t.nome)} · ${esc(fmtDate(data))}</div><span class="badge" data-cnt></span></div>
         <div class="report-scroll"><div style="max-width:720px;margin:0 auto">
+          <div data-pend class="card mb-4" style="padding:12px 14px"></div>
           <div class="row wrap mb-4"><button class="btn btn-primary grow" data-qr>${I('camera', 18)} Ler carteirinhas (QR Code)</button><button class="btn" data-todos>${I('check', 16)} Todos presentes</button></div>
           <div class="xs muted mb-4">Toque no aluno para alternar: <b>Presente → Falta → Justificada</b>.</div>
           <div data-alunos></div>
           ${ui().field({ name: 'tema', label: 'Tema da aula (opcional)', value: (a.plano || {}).tema || '' })}
           <div class="mt-4">${ui().field({ name: 'relato', label: 'Relato rápido da aula (opcional)', type: 'textarea', rows: 3, value: (a.relatorio || {}).texto || '' })}</div>
           <div class="mt-4"><div class="section-title" style="margin-bottom:6px">${I('camera', 18)} Fotos da aula <span class="badge" data-nfotos></span></div><div class="xs muted mb-2">Obrigatório: exatamente 3 fotos por aula. Pode tirar agora ou enviar depois.</div><div data-fotos></div></div>
-          <button class="btn btn-primary btn-lg mt-6" style="width:100%" data-salvar>${I('check', 20)} Salvar chamada</button>
+          <div class="row wrap mt-6" style="gap:10px"><button class="btn btn-lg grow" data-parcial>${I('check', 18)} Salvar e continuar depois</button><button class="btn btn-primary btn-lg grow" data-salvar>${I('check', 20)} Finalizar aula</button></div>
         </div></div>`;
       document.body.appendChild(ov); document.body.style.overflow = 'hidden';
       const fotos = (a.fotos || []).map(f => ({ ...f }));
-      const contaFotos = () => { const b = ov.querySelector('[data-nfotos]'); b.textContent = `${fotos.length}/3`; b.className = 'badge ' + (fotos.length === 3 ? 'ok' : 'warn'); };
+      const contaFotos = () => { const b = ov.querySelector('[data-nfotos]'); b.textContent = `${fotos.length}/3`; b.className = 'badge ' + (fotos.length === 3 ? 'ok' : 'warn'); atualizaPend(); };
       ui().photoPicker(ov.querySelector('[data-fotos]'), fotos, contaFotos, { editable: true, max: 3 }); contaFotos();
       const fechar = () => { pararCamera(); ov.remove(); document.body.style.overflow = ''; lista(); };
+      // Aviso fixo: o que ainda falta para finalizar esta aula
+      function atualizaPend() {
+        const box = ov.querySelector('[data-pend]'); if (!box) return;
+        const sem = mats.filter(m => !pres[m.aluno_id]).length;
+        const falta = [];
+        if (sem) falta.push(`${sem} aluno(s) sem presença marcada`);
+        if (!(ov.querySelector('[name=relato]').value || '').trim()) falta.push('relatório da aula');
+        if (fotos.length < 3) falta.push(`fotos ${fotos.length}/3`);
+        box.innerHTML = falta.length
+          ? `<div class="row" style="gap:8px;align-items:flex-start">${I('alert', 18)}<div><b>Falta para finalizar esta aula:</b><div class="small">${falta.map(esc).join(' · ')}</div><div class="xs muted">Você pode salvar e continuar depois.</div></div></div>`
+          : `<div class="row" style="gap:8px">${I('check', 18)}<b>Aula completa. Pode finalizar.</b></div>`;
+        box.style.borderLeft = falta.length ? '4px solid #f59e0b' : '4px solid #16a34a';
+      }
       ov.querySelector('[data-x]').addEventListener('click', fechar);
       const CICLO = { undefined: 'P', P: 'F', F: 'J', J: undefined };
       const draw = () => {
@@ -85,7 +99,9 @@
         ov.querySelectorAll('[data-al]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.al; const nv = CICLO[pres[id]]; if (nv) pres[id] = nv; else delete pres[id]; draw(); }));
         ov.querySelectorAll('[data-just]').forEach(inp => inp.addEventListener('input', () => { just[inp.dataset.just] = inp.value.trim(); }));
         const p = Object.values(pres).filter(v => v === 'P').length; ov.querySelector('[data-cnt]').textContent = `${p}/${mats.length} presentes`;
+        atualizaPend();
       };
+      ov.querySelector('[name=relato]').addEventListener('input', atualizaPend);
       draw();
       ov.querySelector('[data-todos]').addEventListener('click', () => { mats.forEach(m => { pres[m.aluno_id] = 'P'; }); draw(); });
 
@@ -123,19 +139,33 @@
         loop();
       });
 
-      ov.querySelector('[data-salvar]').addEventListener('click', e => ui().busy(e.currentTarget, async () => {
-        const faltam = mats.length - Object.keys(pres).length;
-        if (faltam && !(await ui().confirm({ title: 'Chamada incompleta', text: `${faltam} aluno(s) sem marcação. Marcar como falta e salvar?`, ok: 'Marcar falta e salvar' }))) return;
-        mats.forEach(m => { if (!pres[m.aluno_id]) pres[m.aluno_id] = 'F'; });
+      // Salva a chamada. parcial = true: guarda o que já foi feito e continua na tela (sem marcar faltas).
+      // parcial = false: finaliza; alunos sem marcação só viram faltas depois de duas confirmações.
+      async function salvarAula(parcial) {
         if (fotos.length > 3) { ui().toast(`São exatamente 3 fotos por aula. Remova ${fotos.length - 3}.`, 'warn', 5000); return; }
-        if (fotos.length < 3 && data <= ICM.util.today() && !(await ui().confirm({ title: 'Faltam fotos da aula', text: `São obrigatórias 3 fotos por aula e esta tem ${fotos.length}. Salvar a chamada agora e enviar as fotos depois? (Até lá a aula fica pendente na conferência.)`, ok: 'Salvar e enviar depois' }))) return;
-        const payload = { ...a, fotos, presencas: pres, justificativas: just, status: data <= ICM.util.today() ? 'realizada' : a.status, plano: { ...(a.plano || {}), tema: ov.querySelector('[name=tema]').value.trim() || (a.plano || {}).tema }, relatorio: { ...(a.relatorio || {}), texto: ov.querySelector('[name=relato]').value.trim() || (a.relatorio || {}).texto } };
+        if (!parcial) {
+          const semMarca = mats.filter(m => !pres[m.aluno_id]);
+          if (semMarca.length) {
+            const sao = await ui().confirm({ title: 'Alunos sem marcação', text: `${semMarca.length} aluno(s) estão sem marcação. Eles são faltosos?`, ok: 'Sim, são faltosos' });
+            if (!sao) return;
+            const salvar = await ui().confirm({ title: 'Salvar a aula?', text: `Salvar a aula com os ${semMarca.length} aluno(s) sem marcação registrados como faltosos?`, ok: 'Sim, salvar' });
+            if (!salvar) return;
+            semMarca.forEach(m => { pres[m.aluno_id] = 'F'; });
+          }
+          if (fotos.length < 3 && data <= ICM.util.today() && !(await ui().confirm({ title: 'Faltam fotos da aula', text: `São obrigatórias 3 fotos por aula e esta tem ${fotos.length}. Salvar a aula agora e enviar as fotos depois? (Até lá a aula fica pendente na conferência.)`, ok: 'Salvar e enviar depois' }))) return;
+        }
+        const finalizando = !parcial;
+        const payload = { ...a, fotos, presencas: pres, justificativas: just, status: finalizando && data <= ICM.util.today() ? 'realizada' : a.status, plano: { ...(a.plano || {}), tema: ov.querySelector('[name=tema]').value.trim() || (a.plano || {}).tema }, relatorio: { ...(a.relatorio || {}), texto: ov.querySelector('[name=relato]').value.trim() || (a.relatorio || {}).texto } };
         const r = await ui().run(() => ICM.api.aulas.save(payload));
-        if (!navigator.onLine) ICM.api.offline.enfileirar({ tipo: 'chamada', aula_id: r.id, turma: t.nome, data });
-        ui().toast(navigator.onLine ? 'Chamada salva!' : 'Chamada salva no aparelho — será enviada quando a internet voltar', 'ok', 4000);
+        if (r) a = r;
+        if (!navigator.onLine) ICM.api.offline.enfileirar({ tipo: 'chamada', aula_id: a.id, turma: t.nome, data });
+        if (!finalizando) { ui().toast('Salvo. Você pode continuar depois.', 'ok', 3000); return; }
+        ui().toast(navigator.onLine ? 'Aula finalizada!' : 'Aula salva no aparelho — será enviada quando a internet voltar', 'ok', 4000);
         ICM.app.refreshAlerts(); fechar();
         ICM.pages._avisosFaltas(t.id, pres);
-      }).catch(() => { }));
+      }
+      ov.querySelector('[data-salvar]').addEventListener('click', e => ui().busy(e.currentTarget, () => salvarAula(false)).catch(() => { }));
+      ov.querySelector('[data-parcial]').addEventListener('click', e => ui().busy(e.currentTarget, () => salvarAula(true)).catch(() => { }));
     }
   };
 

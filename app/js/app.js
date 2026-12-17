@@ -245,6 +245,7 @@ function telaInicio() {
       <a class="home-entrar" href="#/entrar">Já sou aluno(a)? Entrar</a>
     </section>` : ""}
 
+    ${USUARIO && aluno ? `<a class="card resumo-atalho" href="#/resumo">${icon("calendar")}<div class="grow"><b>Resumo do mês</b><span class="small muted">Frequência, faltas, avisos e comunicados</span></div><span aria-hidden="true">›</span></a>` : ""}
     ${USUARIO && aluno ? `<div id="home-faltas"></div>` : ""}
 
     ${prox ? `<section class="section">
@@ -1494,6 +1495,61 @@ function dataCompleta(s) {
   return dd && m && y ? `${dd}/${m}/${y}${t ? " às " + t : ""}` : String(s);
 }
 
+/* ----- Resumo do mês para a família ----- */
+const NOME_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function nomeMes(ym) { const [a, m] = ym.split("-"); const n = NOME_MES[Number(m) - 1]; return `${n[0].toUpperCase()}${n.slice(1)} de ${a}`; }
+function mesAtual() { const d = hoje(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+function mudaMes(ym, n) { const [a, m] = ym.split("-").map(Number); const d = new Date(a, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+
+function telaResumo(params) {
+  if (!ALUNOS.length) {
+    view.innerHTML = `<div class="auth"><h2>Resumo do mês</h2><p class="sub">Entre com a matrícula e o código do aluno para ver a frequência, as faltas e os comunicados do mês.</p><a class="btn gold block" href="#/entrar">Entrar</a></div>`;
+    return;
+  }
+  const atual = mesAtual();
+  const pedido = params?.get?.("mes") || "";
+  let mes = /^\d{4}-\d{2}$/.test(pedido) && pedido <= atual ? pedido : atual;
+  const desenhar = () => {
+    view.innerHTML = `<div class="resumo-mes-nav">
+        <button class="btn" data-mes="-1" aria-label="Mês anterior">‹</button>
+        <h2>${esc(nomeMes(mes))}</h2>
+        <button class="btn" data-mes="1" aria-label="Próximo mês" ${mes >= atual ? "disabled" : ""}>›</button></div>
+      <div class="col-list">${ALUNOS.map((a, i) => `<section class="card" data-res="${i}"><span class="eyebrow">${esc(a.nome)}</span>
+        <div class="skeleton" style="height:120px;margin-top:12px"></div></section>`).join("")}</div>`;
+    view.querySelectorAll("[data-mes]").forEach((b) => b.addEventListener("click", () => { mes = mudaMes(mes, Number(b.dataset.mes)); desenhar(); }));
+    ALUNOS.forEach((a, i) => carregarResumo(a, mes, view.querySelector(`[data-res="${i}"]`)));
+  };
+  desenhar();
+}
+
+async function carregarResumo(a, mes, box) {
+  const r = await DB.resumoMes(a, mes);
+  if (!box.isConnected) return;
+  const cab = `<span class="eyebrow">${esc(a.nome)}</span>`;
+  if (r.erro) { box.innerHTML = `${cab}<p class="small muted" style="margin-top:8px">${esc(r.erro)}</p>`; return; }
+  const turmas = r.turmas || [], faltas = r.faltas || [], aus = r.ausencias || [], com = r.comunicados || [];
+  const tot = turmas.reduce((s, t) => ({ aulas: s.aulas + t.aulas, P: s.P + t.P, F: s.F + t.F, J: s.J + t.J }), { aulas: 0, P: 0, F: 0, J: 0 });
+  const freq = tot.aulas ? Math.round((tot.P + tot.J) / tot.aulas * 100) : null;
+  const primeiro = (a.nome || "").split(" ")[0];
+  const frase = !tot.aulas ? "Nenhuma aula com chamada neste mês."
+    : tot.F === 0 ? `${esc(primeiro)} não teve faltas sem justificativa neste mês. Parabéns!`
+    : tot.F >= 3 ? `${esc(primeiro)} teve ${tot.F} faltas sem justificativa. Procure a coordenação para combinarmos como ajudar.`
+    : `${esc(primeiro)} teve ${tot.F} falta(s) sem justificativa neste mês.`;
+  box.innerHTML = `${cab}
+    <div class="resumo-total"><div><strong>${freq == null ? "—" : freq + "%"}</strong><span>frequência</span></div>
+      <div><strong>${tot.P}</strong><span>presenças</span></div><div><strong class="${tot.F ? "txt-danger" : ""}">${tot.F}</strong><span>faltas</span></div>
+      <div><strong>${tot.J}</strong><span>justificadas</span></div></div>
+    <p class="small" style="margin:10px 0 0">${frase}</p>
+    ${turmas.length > 1 || (turmas.length && turmas[0].aulas) ? `<h3 class="resumo-sub">Por turma</h3>${turmas.map((t) => `<div class="resumo-turma"><div class="grow"><b>${esc(t.turma)}</b>
+        <div class="small muted">${t.aulas} aula(s) · ${t.P} presença(s) · ${t.F} falta(s) · ${t.J} justificada(s)</div>
+        <div class="resumo-barra"><span style="width:${t.freq ?? 0}%"></span></div></div><b>${t.freq == null ? "—" : t.freq + "%"}</b></div>`).join("")}` : ""}
+    ${faltas.length ? `<h3 class="resumo-sub">Faltas</h3>${faltas.map((f) => `<div class="small resumo-linha"><b>${esc(dataCompleta(f.data))}</b> · ${esc(f.turma)} ${f.justificada ? `<span class="chip">justificada</span>` : `<span class="chip warn">sem justificativa</span>`}</div>`).join("")}
+      ${faltas.some((f) => !f.justificada) && mes >= mudaMes(mesAtual(), -1) ? `<p class="small muted">Para justificar, use o quadro "Justificar faltas" na tela inicial (faltas dos últimos 30 dias).</p>` : ""}` : ""}
+    ${aus.length ? `<h3 class="resumo-sub">Avisos de ausência enviados</h3>${aus.map((x) => `<div class="small resumo-linha"><b>${esc(dataCompleta(x.data))}</b>${x.turma ? " · " + esc(x.turma) : ""}${x.motivo ? ` — ${esc(x.motivo)}` : ""}</div>`).join("")}` : ""}
+    <h3 class="resumo-sub">Comunicados do mês</h3>
+    ${com.length ? com.map((c) => `<details class="resumo-com"><summary><b>${esc(c.titulo || "Comunicado")}</b> <span class="xs muted">${esc(dataCompleta(String(c.em).slice(0, 10)))}</span></summary><p class="small">${esc(c.texto || "")}</p></details>`).join("") : `<p class="small muted">Nenhum comunicado neste mês.</p>`}`;
+}
+
 function telaServicos() {
   if (!ALUNOS.length) {
     view.innerHTML = `<div class="auth"><h2>Serviços da família</h2><p class="sub">Entre com a matrícula e o código do aluno para ver a declaração, as autorizações e os instrumentos.</p><a class="btn gold block" href="#/entrar">Entrar</a></div>`;
@@ -1671,8 +1727,8 @@ view.addEventListener("click", (e) => {
 
 /* ---------- Roteador ---------- */
 const ABAS = ["inicio", "aulas", "calendario", "van", "perfil"];
-const TITULOS = { patrimonio: "Patrimônio", servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
-const MAE = { patrimonio: "perfil", servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
+const TITULOS = { resumo: "Resumo do mês", patrimonio: "Patrimônio", servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
+const MAE = { resumo: "inicio", patrimonio: "perfil", servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
 
 function render() {
   if (pararVan) { pararVan(); pararVan = null; }
@@ -1693,7 +1749,7 @@ function render() {
   view.classList.toggle("sem-pad", rota === "van");
 
   const telas = {
-    inicio: telaInicio, aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil, patrimonio: telaPatrimonio,
+    inicio: telaInicio, resumo: () => telaResumo(params), aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil, patrimonio: telaPatrimonio,
     projetos: () => telaProjetos(params), projeto: () => telaProjeto(param),
     matricula: () => telaMatricula(params), noticias: telaNoticias, noticia: () => telaNoticia(decodeURIComponent(param || "")),
     doar: telaDoar, ouvidoria: telaOuvidoria, servicos: telaServicos, sobre: telaSobre, privacidade: telaPrivacidade,

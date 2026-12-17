@@ -803,3 +803,23 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .pat-foto { margin: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--sh-out); background: var(--surface, #fff); }
 .pat-foto img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .pat-foto figcaption { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+
+/* Resumo do mês (família) */
+.resumo-atalho { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); margin: 14px 0; }
+.resumo-atalho .grow { display: flex; flex-direction: column; }
+.resumo-mes-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.resumo-mes-nav h2 { margin: 0; font-size: 1.15rem; }
+.resumo-mes-nav .btn { min-width: 44px; }
+.resumo-total { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; text-align: center; }
+.resumo-total div { background: rgba(255,255,255,.05); border-radius: 12px; padding: 10px 4px; }
+.resumo-total strong { display: block; font-size: 1.3rem; }
+.resumo-total span { font-size: .72rem; color: var(--muted, #9aa0a6); }
+.resumo-total .txt-danger { color: #ff6b6b; }
+.resumo-sub { font-size: .95rem; margin: 18px 0 8px; }
+.resumo-turma { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.resumo-barra { height: 6px; border-radius: 4px; background: rgba(255,255,255,.08); margin-top: 6px; overflow: hidden; }
+.resumo-barra span { display: block; height: 100%; background: var(--gold); }
+.resumo-linha { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.06); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip.warn { color: #ffb74d; }
+.resumo-com { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.resumo-com summary { cursor: pointer; }

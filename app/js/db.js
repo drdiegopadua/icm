@@ -295,6 +295,10 @@ const DB = (() => {
       return DB.servicoFamilia(aluno, "app_pesquisa_responder", { p_id: id, p_aluno: aluno.id, p_valores: valores });
     },
     // Avisos de ausência já enviados por este aluno (próximos dias)
+    // Resumo do mês (frequência, faltas, avisos de ausência e comunicados); mes = "AAAA-MM"
+    async resumoMes(aluno, mes) {
+      return DB.servicoFamilia(aluno, "app_resumo_mes", { p_mes: mes });
+    },
     async avisosAusencia(aluno) {
       return DB.servicoFamilia(aluno, "app_avisos_ausencia");
     },

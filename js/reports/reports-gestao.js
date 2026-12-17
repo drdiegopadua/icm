@@ -152,21 +152,66 @@
       const m = modelos.find(x => x.id === modelo_id) || modelos[0];
       if (!m) throw new Error('Cadastre um modelo em Equipe → Modelos de contrato.');
       const c = p.contrato || {};
+      const VAZIO = '______________________';
+      const ok = v => v != null && String(v).trim() !== '';
       const projetos = (await api().projetos.list()).filter(x => (p.projeto_ids || []).includes(x.id)).map(x => x.nome).join(', ') || '—';
-      const cpf = String(p.cpf || '').replace(/\D/g, '');
+      const cpfFmt = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : (d ? String(v) : ''); };
+      const cnpjFmt = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : (d ? String(v) : ''); };
+      const cpf = cpfFmt(p.cpf);
+      // Representante legal do Instituto: mandato vigente de presidente (Governança)
+      let rep = null;
+      try { rep = (await api().governanca.mandatos()).find(x => x.orgao === 'diretoria' && /presid/i.test(x.cargo || '') && !/vice/i.test(x.cargo || '') && x.status !== 'encerrado'); } catch (e) { rep = null; }
+      // Turmas do professor (pelo login vinculado ao cadastro)
+      const turmas = p.usuario_id ? (await api().turmas.list()).filter(t => t.professor_id === p.usuario_id && t.status !== 'encerrada') : [];
+      const nomeDia = d => (DIAS[d] || '').toLowerCase();
+      const diasTxt = ds => { const l = [...new Set(ds || [])].sort((x, y) => ((x + 6) % 7) - ((y + 6) % 7)).map(d => nomeDia(d) + (d === 0 || d === 6 ? '' : '-feira')); return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || ''); };
+      const minutos = t => { const [h1, m1] = String(t.inicio || '').split(':').map(Number), [h2, m2] = String(t.fim || '').split(':').map(Number); const v = (h2 * 60 + m2) - (h1 * 60 + m1); return v > 0 ? v : 0; };
+      const durTxt = m => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
+      const turmasTxt = turmas.map((t, i) => `Turma ${i + 1}: ${t.nome}${t.modalidade ? ' (' + t.modalidade + ')' : ''}${t.faixa ? ', ' + t.faixa : ''}${(t.dias || []).length ? ', ' + diasTxt(t.dias) : ''}${t.inicio && t.fim ? ', das ' + t.inicio + ' às ' + t.fim : ''}${t.local ? ', ' + t.local : ''}.`).join('\n');
+      const semana = turmas.reduce((s, t) => s + (t.dias || []).length, 0);
+      const durs = [...new Set(turmas.map(minutos).filter(Boolean))];
+      // Vigência em meses (de data a data) e valor total estimado
+      const ini = c.inicio || p.admissao, fim = c.fim;
+      let meses = 0;
+      if (ini && fim) { const a = U().parseD(ini), b = U().parseD(fim); if (a && b) { meses = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() >= a.getDate() - 1 ? 1 : 0); if (meses < 1) meses = 1; } }
+      const EXT = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'catorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove', 'vinte', 'vinte e um', 'vinte e dois', 'vinte e três', 'vinte e quatro'];
+      const emp = p.empresa || {}, bc = p.banco || {};
       const campos = {
-        nome: p.nome, cpf: cpf ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '__________',
+        nome: p.nome, cpf: cpf || VAZIO,
         cargo: p.cargo || '', vinculo: ICM.C.VINCULOS[p.vinculo] || p.vinculo || '', projetos,
-        inicio: U().fmtDateLong(c.inicio || p.admissao), termino: c.fim ? U().fmtDateLong(c.fim) : 'prazo indeterminado',
+        inicio: ini ? U().fmtDateLong(ini) : VAZIO, termino: fim ? U().fmtDateLong(fim) : 'prazo indeterminado',
+        vigencia_meses: meses ? `${meses} (${EXT[meses] || meses}) ${meses === 1 ? 'mês' : 'meses'}` : '12 (doze) meses',
         carga: c.carga_semanal ? `${c.carga_semanal} horas` : 'a combinar',
         remuneracao: c.remuneracao != null ? U().money(c.remuneracao) : 'a combinar',
-        data: U().fmtDateLong(hoje()), instituicao: 'Instituto das Montanhas'
+        valor_total: c.remuneracao != null && meses ? `${U().money(c.remuneracao * meses)} (${meses} ${meses === 1 ? 'mês' : 'meses'})` : 'a combinar',
+        data: U().fmtDateLong(hoje()), instituicao: ICM.C.ORG.nome,
+        contratante_razao: (ICM.C.ORG.razao || ICM.C.ORG.nome).toUpperCase(), contratante_cnpj: ICM.C.ORG.cnpj || VAZIO, contratante_endereco: ICM.C.ORG.endereco || VAZIO,
+        representante: rep ? rep.nome : VAZIO, representante_cpf: rep && ok(rep.cpf) ? cpfFmt(rep.cpf) : VAZIO,
+        representante_estado_civil: rep && ok(rep.estado_civil) ? rep.estado_civil : '______________ (estado civil)', representante_profissao: rep && ok(rep.profissao) ? rep.profissao : '______________ (profissão)',
+        empresa_razao: ok(emp.razao) ? emp.razao : VAZIO, empresa_cnpj: ok(emp.cnpj) ? cnpjFmt(emp.cnpj) : VAZIO, empresa_endereco: ok(emp.endereco) ? emp.endereco : VAZIO,
+        banco: ok(bc.banco) ? bc.banco : VAZIO, agencia: ok(bc.agencia) ? bc.agencia : VAZIO, conta: ok(bc.conta) ? bc.conta + (bc.tipo_conta && ICM.C.TIPOS_CONTA[bc.tipo_conta] ? ' (' + ICM.C.TIPOS_CONTA[bc.tipo_conta] + ')' : '') : VAZIO,
+        pix: ok(bc.pix) ? bc.pix + (bc.tipo_pix && ICM.C.TIPOS_PIX[bc.tipo_pix] ? ' (' + ICM.C.TIPOS_PIX[bc.tipo_pix] + ')' : '') : VAZIO,
+        turmas: turmasTxt || 'Turma 1: ______________________\nTurma 2: ______________________\nTurma 3: ______________________',
+        instrumento: [...new Set(turmas.map(t => t.modalidade).filter(Boolean))].join(', ') || p.cargo || VAZIO,
+        modalidade: turmas.length ? 'coletiva' : '______________ (individual / coletiva)',
+        locais: [...new Set(turmas.map(t => t.local).filter(Boolean))].join('; ') || VAZIO,
+        dias_semana: turmas.some(t => (t.dias || []).length) ? diasTxt(turmas.flatMap(t => t.dias || [])) : VAZIO,
+        duracao: durs.length ? durs.map(durTxt).join(' ou ') + ' por aula' : VAZIO,
+        qtd_aulas: semana ? `${semana} ${semana === 1 ? 'aula' : 'aulas'} por semana (cerca de ${Math.round(semana * 4.3)} por mês)` : VAZIO
       };
       const texto = String(m.texto || '').replace(/\{(\w+)\}/g, (_, k) => campos[k] != null ? campos[k] : `{${k}}`);
-      const paras = texto.split('\n').map(l => `<p style="font-size:12.5px;line-height:1.6;margin:0 0 8px;text-align:justify">${l.trim() ? esc(l) : '&nbsp;'}</p>`).join('');
+      const P = 'font-size:12.5px;line-height:1.6;margin:0 0 8px;text-align:justify';
+      const paras = texto.split('\n').map(l => {
+        const t = l.trim();
+        if (!t) return '<p style="margin:0 0 4px">&nbsp;</p>';
+        if (t === '---') return '<div style="break-before:page;page-break-before:always"></div>';
+        if (t.startsWith('## ')) return `<p style="font-size:14px;font-weight:800;text-align:center;margin:0 0 8px">${esc(t.slice(3))}</p>`;
+        if (/[A-ZÁ-Ú]/.test(t) && t === t.toUpperCase()) return `<p style="${P};font-weight:800;text-align:left">${esc(t)}</p>`;
+        return `<p style="${P}">${esc(t)}</p>`;
+      }).join('');
       let html = head(m.nome, `${p.nome} — ${campos.vinculo}`);
       html += sec(paras);
-      html += signs(`${p.nome} — Contratado(a)`, 'Instituto das Montanhas — Direção');
+      if (m.assinaturas !== false) html += signs(`${p.nome} — Contratado(a)`, `${ICM.C.ORG.nome} — Direção`);
       return { title: `Contrato — ${p.nome}`, html, file: `contrato-${p.id}` };
     }
   });

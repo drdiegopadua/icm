@@ -143,7 +143,12 @@
     },
     async alertasGerais() { if (!can('equipe.gerir')) return []; return (await S().list('equipe', p => p.status === 'ativo')).flatMap(p => alertasPessoa(p).map(a => ({ ...a, pessoa: p.nome, id: p.id }))); },
     // Modelos de contrato: ficam na configuração do sistema (padrão: ICM.C.MODELOS_CONTRATO)
-    async modelosContrato() { need('equipe.gerir'); const c = await S().getConfig(); return (c && c.contratos_modelos) || ICM.C.MODELOS_CONTRATO; },
+    async modelosContrato() {
+      need('equipe.gerir'); const c = await S().getConfig(); const salvos = c && c.contratos_modelos;
+      if (!salvos) return ICM.C.MODELOS_CONTRATO;
+      // Modelo do sistema com versão nova substitui a cópia antiga salva (mesmo id)
+      return salvos.map(x => { const b = ICM.C.MODELOS_CONTRATO.find(y => y.id === x.id); return b && (b.versao || 1) > (x.versao || 1) ? b : x; });
+    },
     async salvarModelosContrato(lista) { need('equipe.gerir'); await S().setConfig({ contratos_modelos: lista }); await audit('editar', 'config', 'contratos', 'Modelos de contrato da equipe'); }
   };
 

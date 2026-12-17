@@ -41,7 +41,7 @@
         const lista = await ICM.api.equipe.modelosContrato();
         panel.innerHTML = `<div class="card tab-panel"><div class="card-head"><div><div class="card-title">Modelos de contrato</div><div class="card-sub">Textos usados em Equipe → colaborador → Gerar contrato. Os campos entre chaves são preenchidos pelo cadastro da pessoa.</div></div><button class="btn btn-sm btn-primary" data-novo>${I('plus', 14)} Novo modelo</button></div>
           ${lista.map(x => `<div class="list-item"><div class="grow"><b>${esc(x.nome)}</b><div class="xs muted">${(x.vinculos || []).map(v => esc(ICM.C.VINCULOS[v] || v)).join(', ') || 'Qualquer vínculo'}</div></div><button class="btn btn-sm btn-ghost" data-edit="${esc(x.id)}">${I('edit', 14)} Editar</button><button class="btn btn-icon btn-sm btn-ghost" data-rm="${esc(x.id)}" aria-label="Remover">${I('trash', 14)}</button></div>`).join('') || ui().empty('Nenhum modelo cadastrado', 'fileText')}
-          <div class="xs muted mt-4">Campos disponíveis: {nome} {cpf} {cargo} {vinculo} {projetos} {inicio} {termino} {carga} {remuneracao} {data} {instituicao}</div></div>`;
+          <div class="xs muted mt-4">Campos disponíveis: {nome} {cpf} {cargo} {vinculo} {projetos} {inicio} {termino} {vigencia_meses} {carga} {remuneracao} {valor_total} {data} {instituicao} · Instituto: {contratante_razao} {contratante_cnpj} {contratante_endereco} {representante} {representante_cpf} {representante_estado_civil} {representante_profissao} · Empresa do colaborador: {empresa_razao} {empresa_cnpj} {empresa_endereco} · Conta: {banco} {agencia} {conta} {pix} · Turmas: {turmas} {instrumento} {modalidade} {locais} {dias_semana} {duracao} {qtd_aulas}</div><div class="xs muted mt-2">Formatação: linha que começa com ## sai centralizada como título; linha em MAIÚSCULAS sai em negrito; uma linha só com --- começa nova página.</div></div>`;
         const salvarLista = async nl => { await ui().run(() => ICM.api.equipe.salvarModelosContrato(nl), 'Modelos salvos'); R.modelos(); };
         const editor = x => {
           const m = ui().modal({ title: x ? 'Editar modelo' : 'Novo modelo de contrato', size: 'wide', body: `<form class="col">${ui().field({ name: 'nome', label: 'Nome do modelo', value: x && x.nome, required: true })}
@@ -50,7 +50,7 @@
           m.$('[data-ok]').addEventListener('click', async () => {
             const d = ICM.util.formData(m.$('form'));
             if (!d.nome || !d.texto) return ui().toast('Informe o nome e o texto.', 'warn');
-            const item = { id: x ? x.id : ICM.util.uid('mod_'), nome: d.nome, texto: d.texto, vinculos: [].concat(d.vinculos || []) };
+            const item = { ...(x || {}), id: x ? x.id : ICM.util.uid('mod_'), nome: d.nome, texto: d.texto, vinculos: [].concat(d.vinculos || []) };
             const nl = x ? lista.map(y => y.id === x.id ? item : y) : lista.concat([item]);
             m.close(); await salvarLista(nl);
           });
@@ -114,7 +114,7 @@
         const gc = panel.querySelector('[data-gera-contrato]'); if (gc) gc.addEventListener('click', async () => {
           const modelos = await ICM.api.equipe.modelosContrato();
           const sugerido = modelos.find(x => (x.vinculos || []).includes(p.vinculo)) || modelos[0];
-          const m = ui().modal({ title: 'Gerar contrato', size: 'sm', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div class="xs muted">Nome, CPF, cargo, período, carga, projetos e remuneração vêm do cadastro. Confira antes de assinar.</div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar</button>` });
+          const m = ui().modal({ title: 'Gerar contrato', size: 'sm', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div class="xs muted">Dados do Instituto, do colaborador, da empresa, da conta, das turmas, período e valor vêm do sistema. O que faltar sai em branco (____) para preencher à mão. Confira antes de assinar.</div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar</button>` });
           m.$('[data-ok]').addEventListener('click', () => { const d = ICM.util.formData(m.$('form')); m.close(); ICM.reports.generate('equipe_contrato', { id: p.id, modelo_id: d.modelo_id }); });
         });
       },
@@ -245,6 +245,8 @@
         ${F({ name: 'admissao', label: 'Admissão', type: 'date', value: p.admissao || ICM.util.today() })}${F({ name: 'contrato.fim', label: 'Término do contrato', type: 'date', value: c.fim, hint: 'Em branco = indeterminado' })}${F({ name: 'contrato.carga_semanal', label: 'Carga semanal (h)', type: 'number', value: c.carga_semanal })}
         ${ICM.auth.can('equipe.salarios') ? F({ name: 'contrato.remuneracao', label: 'Remuneração mensal (R$)', type: 'money', value: c.remuneracao, attrs: 'step="0.01"' }) : ''}
         ${F({ name: 'status', label: 'Situação', type: 'select', value: p.status || 'ativo', options: [['ativo', 'Ativo'], ['desligado', 'Desligado']] })}${F({ name: 'desligamento', label: 'Data de desligamento', type: 'date', value: p.desligamento, hint: 'Obrigatória quando desligado (fecha o tempo de serviço)' })}
+        ${F({ name: 'empresa.razao', label: 'Empresa contratada (PJ / MEI): razão social', value: (p.empresa || {}).razao, cls: 'span-2', hint: 'Sai no contrato de prestação de serviços' })}${F({ name: 'empresa.cnpj', label: 'CNPJ da empresa', value: (p.empresa || {}).cnpj })}
+        ${F({ name: 'empresa.endereco', label: 'Endereço da empresa', value: (p.empresa || {}).endereco, cls: 'span-all' })}
         <div class="field span-all"><span class="label">Atua nos projetos</span><div class="row wrap">${projetos.map(x => `<label class="check"><input type="checkbox" name="projeto_ids" value="${esc(x.id)}" data-multi ${(p.projeto_ids || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nome)}</label>`).join('')}</div></div>
       </form>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 18)} Salvar</button>`

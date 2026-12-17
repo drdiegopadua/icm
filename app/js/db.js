@@ -312,6 +312,26 @@ const DB = (() => {
     async patrimonioCadastrar(p) { const { data, error } = await sb.rpc("app_patrimonio_cadastrar", { p }); return error ? { erro: "Não foi possível cadastrar agora." } : data; },
     async patrimonioEmprestar(p) { const { data, error } = await sb.rpc("app_patrimonio_emprestar", { p }); return error ? { erro: "Não foi possível emprestar agora." } : data; },
     async patrimonioReceber(p) { const { data, error } = await sb.rpc("app_patrimonio_receber", { p }); return error ? { erro: "Não foi possível registrar a devolução." } : data; },
+    // Foto do patrimônio: vai para o Storage (bucket "arquivos", pasta patrimonio/<id>/), como no ICM,
+    // e o banco guarda só a referência "sb:patrimonio/<id>/<arquivo>"
+    async patrimonioEnviarFoto(itemId, dataUrl) {
+      const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1), bin = atob(b64);
+      const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const dig = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      const nome = [...dig].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+      const caminho = `patrimonio/${itemId}/${nome}.jpg`;
+      const { error } = await sb.storage.from("arquivos").upload(caminho, new Blob([bytes], { type: "image/jpeg" }), { contentType: "image/jpeg", upsert: false });
+      if (error && !/exists|duplicate/i.test(error.message)) return { erro: "Não foi possível enviar a foto ao servidor." };
+      return { ref: "sb:" + caminho };
+    },
+    // Links temporários (1 h) para mostrar as fotos guardadas no Storage
+    async assinarFotos(refs) {
+      const caminhos = [...new Set(refs.filter((r) => typeof r === "string" && r.startsWith("sb:")).map((r) => r.slice(3)))];
+      if (!caminhos.length) return {};
+      const { data, error } = await sb.storage.from("arquivos").createSignedUrls(caminhos, 3600);
+      if (error) return {};
+      return Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => ["sb:" + d.path, d.signedUrl]));
+    },
     async patrimonioFoto(p) { const { data, error } = await sb.rpc("app_patrimonio_foto", { p }); return error ? { erro: "Não foi possível enviar a foto." } : data; },
     // A família escolhe ou troca o ponto de embarque da van (o banco confere matrícula e código)
     async atualizarPontoVan(aluno, ponto) {

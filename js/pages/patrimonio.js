@@ -156,7 +156,7 @@
     const lote = (i.quantidade || 1) > 1;
     const rotulo = f => (f.unidade ? `Unidade ${f.unidade} de ${i.quantidade} — ` : '');
     const itens = fotos.slice().reverse().map(f => `<figure class="pat-foto">
-        <img src="${f.src}" alt="${esc(rotulo(f) + (f.legenda || 'Foto do bem'))}">
+        <img src="${f.src || f.imagem || ''}" alt="${esc(rotulo(f) + (f.legenda || 'Foto do bem'))}">
         <figcaption><b>${esc(f.unidade ? 'Unidade ' + f.unidade : '')}${f.unidade && f.legenda ? ' · ' : ''}${esc(f.legenda || (f.unidade ? '' : 'Sem legenda'))}</b>
           <span class="xs muted">${esc(ICM.util.fmtDate(f.data))} · ${esc(f.autor || '')}</span></figcaption>
         ${edit ? `<button class="btn btn-sm btn-ghost" data-foto-del="${esc(f.id)}">Remover</button>` : ''}

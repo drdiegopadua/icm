@@ -767,6 +767,9 @@ async function detalhePatrimonio(id) {
   if (!corpoPat()) return;
   if (!r || r.erro || !r.item) { corpoPat().innerHTML = `<p class="muted small">${esc(r?.erro || "Não foi possível abrir este bem.")}</p><button class="btn ghost" id="pat-voltar">Voltar</button>`; $("#pat-voltar").addEventListener("click", listarPatrimonio); return; }
   const it = r.item, emps = r.emprestimos || [];
+  // Fotos podem estar no Storage (referência "sb:") ou, as mais antigas, dentro do registro
+  const links = await DB.assinarFotos((it.fotos || []).map((f) => f.src || f.imagem));
+  const fotoSrc = (f) => { const s = f.src || f.imagem || ""; return s.startsWith("sb:") ? (links[s] || "") : s; };
   const ativos = emps.filter((e) => e.status === "ativo");
   const disp = it.situacao === "ativo" ? Math.max(0, it.quantidade - ativos.reduce((s, e) => s + e.quantidade, 0)) : 0;
   corpoPat().innerHTML = `
@@ -779,9 +782,10 @@ async function detalhePatrimonio(id) {
     </div>
 
     <section class="section"><div class="section-head"><h2>Estado do bem (fotos)</h2></div>
-      ${(it.fotos || []).length ? `<div class="pat-fotos">${it.fotos.slice().reverse().map((f) => `<figure class="pat-foto"><img src="${f.imagem}" alt="${esc(f.legenda || "Foto do bem")}"><figcaption><b>${esc(f.legenda || "Sem legenda")}</b><span class="xs muted">${esc(f.data || "")} · ${esc(f.autor || "")}</span></figcaption></figure>`).join("")}</div>` : `<p class="small muted">Nenhuma foto ainda.</p>`}
+      ${(it.fotos || []).length ? `<div class="pat-fotos">${it.fotos.slice().reverse().map((f) => `<figure class="pat-foto"><img src="${esc(fotoSrc(f))}" alt="${esc(f.legenda || "Foto do bem")}"><figcaption><b>${f.unidade ? `Unidade ${esc(f.unidade)}${f.legenda ? " · " : ""}` : ""}${esc(f.legenda || (f.unidade ? "" : "Sem legenda"))}</b><span class="xs muted">${esc(f.data || "")} · ${esc(f.autor || "")}</span></figcaption></figure>`).join("")}</div>` : `<p class="small muted">Nenhuma foto ainda.</p>`}
       <div class="card inset" style="margin-top:12px"><label class="small bold">Nova foto</label>
         <input type="file" accept="image/*" id="pat-foto-arq" style="margin:8px 0">
+        ${it.quantidade > 1 ? `<select class="input" id="pat-foto-uni" style="margin-bottom:8px"><option value="">Todas / geral</option>${Array.from({ length: it.quantidade }, (_, k) => `<option value="${k + 1}">Unidade ${k + 1}</option>`).join("")}</select>` : ""}
         <input class="input" id="pat-foto-leg" maxlength="200" placeholder="Legenda (opcional): ex.: kimono com mancha na manga">
         <button class="btn block" style="margin-top:10px" id="pat-foto-env" disabled>Enviar foto</button>
         <p class="small muted" id="pat-foto-msg" aria-live="polite"></p></div>
@@ -805,7 +809,9 @@ async function detalhePatrimonio(id) {
     env.disabled = true; msg.textContent = "Enviando foto…";
     try {
       const imagem = await comprimirFoto(arq.files[0]);
-      const r2 = await DB.patrimonioFoto({ item_id: it.id, imagem, legenda: $("#pat-foto-leg").value.trim() });
+      const up = await DB.patrimonioEnviarFoto(it.id, imagem);
+      if (up.erro) { msg.textContent = up.erro; env.disabled = false; return; }
+      const r2 = await DB.patrimonioFoto({ item_id: it.id, src: up.ref, unidade: $("#pat-foto-uni")?.value || null, legenda: $("#pat-foto-leg").value.trim() });
       if (r2?.erro) { msg.textContent = r2.erro; env.disabled = false; return; }
       toast("Foto guardada."); detalhePatrimonio(it.id);
     } catch (e) { msg.textContent = "Não foi possível ler esta foto. Tente outra."; env.disabled = false; }

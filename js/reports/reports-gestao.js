@@ -143,7 +143,7 @@
   ICM.reports.register('equipe_contrato', {
     title: 'Contrato',
     steps: ['Lendo o cadastro', 'Preenchendo o modelo', 'Montando o contrato'],
-    build: async ({ id, modelo_id }) => {
+    build: async ({ id, modelo_id, extra, soCampos }) => {
       const { sec, head, signs } = h();
       if (!ICM.auth.can('equipe.salarios')) throw new Error('Gerar o contrato é função da direção (a remuneração é restrita).');
       const p = await api().equipe.get(id);
@@ -197,8 +197,14 @@
         locais: [...new Set(turmas.map(t => t.local).filter(Boolean))].join('; ') || VAZIO,
         dias_semana: turmas.some(t => (t.dias || []).length) ? diasTxt(turmas.flatMap(t => t.dias || [])) : VAZIO,
         duracao: durs.length ? durs.map(durTxt).join(' ou ') + ' por aula' : VAZIO,
+        cref: ok(p.cref) ? p.cref : VAZIO,
+        testemunha1_nome: VAZIO, testemunha1_cpf: VAZIO, testemunha2_nome: VAZIO, testemunha2_cpf: VAZIO,
+        nf_prazo: 'até o dia 10 do mês seguinte ao da prestação dos serviços', pagamento_prazo: 'dia 15 do mês seguinte ao da prestação dos serviços',
         qtd_aulas: semana ? `${semana} ${semana === 1 ? 'aula' : 'aulas'} por semana (cerca de ${Math.round(semana * 4.3)} por mês)` : VAZIO
       };
+      // O que a direção digitou antes de gerar (tela "Gerar contrato") vale por cima do que veio do sistema
+      Object.entries(extra || {}).forEach(([k, v]) => { if (v != null && String(v).trim() !== '') campos[k] = /cpf$/.test(k) ? cpfFmt(v) : /cnpj$/.test(k) ? cnpjFmt(v) : String(v).trim(); });
+      if (soCampos) return { campos, modelo: m, vazio: VAZIO };
       const texto = String(m.texto || '').replace(/\{(\w+)\}/g, (_, k) => campos[k] != null ? campos[k] : `{${k}}`);
       const P = 'font-size:12.5px;line-height:1.6;margin:0 0 8px;text-align:justify';
       const paras = texto.split('\n').map(l => {

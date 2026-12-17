@@ -113,9 +113,35 @@
         });
         const gc = panel.querySelector('[data-gera-contrato]'); if (gc) gc.addEventListener('click', async () => {
           const modelos = await ICM.api.equipe.modelosContrato();
-          const sugerido = modelos.find(x => (x.vinculos || []).includes(p.vinculo)) || modelos[0];
-          const m = ui().modal({ title: 'Gerar contrato', size: 'sm', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div class="xs muted">Dados do Instituto, do colaborador, da empresa, da conta, das turmas, período e valor vêm do sistema. O que faltar sai em branco (____) para preencher à mão. Confira antes de assinar.</div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar</button>` });
-          m.$('[data-ok]').addEventListener('click', () => { const d = ICM.util.formData(m.$('form')); m.close(); ICM.reports.generate('equipe_contrato', { id: p.id, modelo_id: d.modelo_id }); });
+          // Sugere pelo vínculo e pela área dos projetos (música x esporte)
+          const areas = (await ICM.api.projetos.list()).filter(x => (p.projeto_ids || []).includes(x.id)).map(x => x.area);
+          const doVinculo = modelos.filter(x => (x.vinculos || []).includes(p.vinculo));
+          const sugerido = doVinculo.find(x => (x.areas || []).some(a => areas.includes(a))) || doVinculo[0] || modelos[0];
+          // Campos para conferir e digitar antes de gerar (só os que o modelo usa)
+          const DIGITAR = [
+            ['Instituto (contratante)', [['representante', 'Representante legal', 'span-2'], ['representante_cpf', 'CPF do representante'], ['representante_estado_civil', 'Estado civil'], ['representante_profissao', 'Profissão']]],
+            ['Empresa contratada', [['empresa_razao', 'Razão social', 'span-2'], ['empresa_cnpj', 'CNPJ'], ['empresa_endereco', 'Endereço da empresa', 'span-2'], ['cref', 'Registro no CREF']]],
+            ['Pagamento', [['nf_prazo', 'Emissão da nota fiscal', 'span-2'], ['pagamento_prazo', 'Data do pagamento', 'span-2']]],
+            ['Testemunhas', [['testemunha1_nome', 'Testemunha 1: nome'], ['testemunha1_cpf', 'Testemunha 1: CPF'], ['testemunha2_nome', 'Testemunha 2: nome'], ['testemunha2_cpf', 'Testemunha 2: CPF']]]
+          ];
+          const m = ui().modal({ title: 'Gerar contrato', size: 'wide', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div data-digitar class="col"><div class="xs muted">Carregando os dados…</div></div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar contrato</button>` });
+          const box = m.$('[data-digitar]');
+          const montar = async () => {
+            box.innerHTML = '<div class="xs muted">Carregando os dados…</div>';
+            const r = await ICM.reports.build('equipe_contrato', { id: p.id, modelo_id: m.$('[name=modelo_id]').value, soCampos: true });
+            const usa = k => String(r.modelo.texto || '').includes('{' + k + '}');
+            const val = k => { const v = r.campos[k]; return v == null || /_{4,}/.test(String(v)) ? '' : String(v); };
+            box.innerHTML = `<div class="xs muted">Confira e complete antes de gerar. O que veio do sistema já está preenchido; o que ficar em branco sai como linha (____) no papel.</div>
+              ${DIGITAR.map(([tit, fs]) => { const l = fs.filter(([k]) => usa(k)); return l.length ? `<div class="section-title mt-2" style="margin-bottom:4px">${esc(tit)}</div><div class="grid grid-2">${l.map(([k, rot, cls]) => ui().field({ name: 'extra.' + k, label: rot, value: val(k), cls: cls || '' })).join('')}</div>` : ''; }).join('')}`;
+          };
+          m.$('[name=modelo_id]').addEventListener('change', () => montar().catch(e => { box.innerHTML = `<div class="xs muted">${esc(e.message)}</div>`; }));
+          montar().catch(e => { box.innerHTML = `<div class="xs muted">${esc(e.message)}</div>`; });
+          m.$('[data-ok]').addEventListener('click', async () => {
+            const d = ICM.util.formData(m.$('form')); const extra = d.extra || {};
+            const faltam = DIGITAR.flatMap(([, fs]) => fs).filter(([k]) => k in extra && !String(extra[k] || '').trim()).map(([, rot]) => rot);
+            if (faltam.length && !(await ui().confirm({ title: 'Campos em branco', text: `Ficaram em branco: ${faltam.join(', ')}. Eles saem como linha para preencher à mão. Gerar assim mesmo?`, ok: 'Gerar assim mesmo' }))) return;
+            m.close(); ICM.reports.generate('equipe_contrato', { id: p.id, modelo_id: d.modelo_id, extra });
+          });
         });
       },
       docs() {
@@ -246,7 +272,7 @@
         ${ICM.auth.can('equipe.salarios') ? F({ name: 'contrato.remuneracao', label: 'Remuneração mensal (R$)', type: 'money', value: c.remuneracao, attrs: 'step="0.01"' }) : ''}
         ${F({ name: 'status', label: 'Situação', type: 'select', value: p.status || 'ativo', options: [['ativo', 'Ativo'], ['desligado', 'Desligado']] })}${F({ name: 'desligamento', label: 'Data de desligamento', type: 'date', value: p.desligamento, hint: 'Obrigatória quando desligado (fecha o tempo de serviço)' })}
         ${F({ name: 'empresa.razao', label: 'Empresa contratada (PJ / MEI): razão social', value: (p.empresa || {}).razao, cls: 'span-2', hint: 'Sai no contrato de prestação de serviços' })}${F({ name: 'empresa.cnpj', label: 'CNPJ da empresa', value: (p.empresa || {}).cnpj })}
-        ${F({ name: 'empresa.endereco', label: 'Endereço da empresa', value: (p.empresa || {}).endereco, cls: 'span-all' })}
+        ${F({ name: 'empresa.endereco', label: 'Endereço da empresa', value: (p.empresa || {}).endereco, cls: 'span-2' })}${F({ name: 'cref', label: 'Registro no CREF (esporte)', value: p.cref })}
         <div class="field span-all"><span class="label">Atua nos projetos</span><div class="row wrap">${projetos.map(x => `<label class="check"><input type="checkbox" name="projeto_ids" value="${esc(x.id)}" data-multi ${(p.projeto_ids || []).includes(x.id) ? 'checked' : ''}> ${esc(x.nome)}</label>`).join('')}</div></div>
       </form>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 18)} Salvar</button>`

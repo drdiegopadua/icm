@@ -153,9 +153,11 @@
   // Grava só o campo "fotos": não regrava o bem inteiro, para não apagar valores de quem não os vê.
   function fotosCard(i, edit) {
     const fotos = i.fotos || [];
+    const lote = (i.quantidade || 1) > 1;
+    const rotulo = f => (f.unidade ? `Unidade ${f.unidade} de ${i.quantidade} — ` : '');
     const itens = fotos.slice().reverse().map(f => `<figure class="pat-foto">
-        <img src="${f.src}" alt="${esc(f.legenda || 'Foto do bem')}">
-        <figcaption><b>${esc(f.legenda || 'Sem legenda')}</b>
+        <img src="${f.src}" alt="${esc(rotulo(f) + (f.legenda || 'Foto do bem'))}">
+        <figcaption><b>${esc(f.unidade ? 'Unidade ' + f.unidade : '')}${f.unidade && f.legenda ? ' · ' : ''}${esc(f.legenda || (f.unidade ? '' : 'Sem legenda'))}</b>
           <span class="xs muted">${esc(ICM.util.fmtDate(f.data))} · ${esc(f.autor || '')}</span></figcaption>
         ${edit ? `<button class="btn btn-sm btn-ghost" data-foto-del="${esc(f.id)}">Remover</button>` : ''}
       </figure>`).join('');
@@ -164,6 +166,7 @@
       ${edit ? `<div class="card mt-4" style="box-shadow:none;border:1px dashed var(--border)">
         <div class="row wrap" style="gap:12px;align-items:flex-end">
           <label class="grow" style="min-width:220px">Foto<input type="file" accept="image/jpeg,image/png,image/webp" id="foto-arq" class="input" style="margin-top:6px"></label>
+          ${lote ? `<label style="min-width:170px">Unidade<select id="foto-uni" class="input" style="margin-top:6px"><option value="">Todas / geral</option>${Array.from({ length: i.quantidade }, (_, k) => `<option value="${k + 1}">Unidade ${k + 1}</option>`).join('')}</select></label>` : ''}
           <label class="grow" style="min-width:260px">Legenda (estado, detalhes)<input id="foto-leg" class="input" maxlength="200" placeholder="Ex.: kimono com mancha na manga, cordão solto" style="margin-top:6px"></label>
           <button class="btn btn-primary" id="foto-add">${I('plus', 16)} Adicionar foto</button>
         </div></div>` : ''}
@@ -178,7 +181,8 @@
       add.disabled = true;
       try {
         const src = await ICM.util.compressImage(f, 1280, .8);
-        const foto = { id: ICM.util.uid('fot_'), data: ICM.util.today(), legenda: el.querySelector('#foto-leg').value.trim(), autor: ICM.auth.user().nome, src };
+        const uni = el.querySelector('#foto-uni');
+        const foto = { id: ICM.util.uid('fot_'), data: ICM.util.today(), unidade: uni && uni.value ? Number(uni.value) : null, legenda: el.querySelector('#foto-leg').value.trim(), autor: ICM.auth.user().nome, src };
         const atual = (await ICM.store.get('patrimonio', i.id)) || {};
         await ICM.store.update('patrimonio', i.id, { fotos: (atual.fotos || []).concat([foto]) });
         toast('Foto guardada.', 'ok');

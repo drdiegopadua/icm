@@ -823,3 +823,8 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .chip.warn { color: #ffb74d; }
 .resumo-com { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
 .resumo-com summary { cursor: pointer; }
+
+/* Sininho */
+.sino-item { text-decoration: none; color: inherit; }
+.sino-item .li-txt > span { display: block; }
+.sino-item.novo strong::after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); margin-left: 8px; vertical-align: middle; }

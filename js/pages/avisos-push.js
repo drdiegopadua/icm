@@ -72,6 +72,8 @@
         });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.erro || 'Não foi possível enviar.');
+        // Guarda o aviso para aparecer no sininho do App (não impede o envio se falhar)
+        try { await ICM.store.sb.rpc('registrar_push_enviado', { p_titulo: d.titulo, p_texto: d.texto, p_url: d.url || null, p_alunos: alunoIds }); } catch (_) { }
         status.textContent = '';
         ui().toast(`Aviso enviado para ${j.enviados} celular(es)${j.falhas ? ` · ${j.falhas} falharam` : ''}`, 'ok', 5000);
         form.reset();

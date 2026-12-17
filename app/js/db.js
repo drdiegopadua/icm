@@ -295,6 +295,15 @@ const DB = (() => {
       return DB.servicoFamilia(aluno, "app_pesquisa_responder", { p_id: id, p_aluno: aluno.id, p_valores: valores });
     },
     // Avisos de ausência já enviados por este aluno (próximos dias)
+    // Sininho: avisos do aluno (com login) ou só os avisos gerais (sem login)
+    async sino(aluno) {
+      return DB.servicoFamilia(aluno, "app_sino");
+    },
+    async sinoPublico() {
+      if (!sb) return { itens: [] };
+      const { data, error } = await sb.rpc("app_sino_publico");
+      return error || !data ? { itens: [] } : data;
+    },
     // Resumo do mês (frequência, faltas, avisos de ausência e comunicados); mes = "AAAA-MM"
     async resumoMes(aluno, mes) {
       return DB.servicoFamilia(aluno, "app_resumo_mes", { p_mes: mes });

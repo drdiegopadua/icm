@@ -45,7 +45,7 @@ const icon = (name, extra = "") =>
 
 document.querySelectorAll("[data-icon]").forEach((el) => { el.outerHTML = icon(el.dataset.icon); });
 $("#btn-voltar").innerHTML = icon("back");
-$("#btn-avisos").innerHTML = icon("bell") + '<span class="dot"></span>';
+$("#btn-avisos").innerHTML = icon("bell");
 
 /* ---------- Serra em camadas (identidade visual das montanhas) ---------- */
 // Notas musicais que sobem devagar atrás do texto da capa (decorativas, sem leitura de tela)
@@ -1098,7 +1098,7 @@ function telaPedirLogin(motivo, voltar) {
       if (modoLogin === "familia") await DB.entrarFamilia($("#l-matricula").value, senha.value, $("#l-lembrar").checked);
       else await DB.entrar($("#l-usuario").value, senha.value);
       senha.value = "";
-      await carregarSessao();
+      await carregarSessao(); atualizarPontoSino(true);
       toast("Bem-vindo(a)!");
       if (location.hash === `#/${voltar}`) render(); else location.hash = `#/${voltar}`;
     } catch (err) {
@@ -1232,7 +1232,7 @@ function telaPerfil() {
   }));
   view.querySelector("[data-sair]").addEventListener("click", async (e) => {
     e.preventDefault();
-    await DB.sair(); await carregarSessao();
+    await DB.sair(); await carregarSessao(); atualizarPontoSino(true);
     toast("Você saiu da sua conta."); location.hash = "#/inicio";
   });
 }
@@ -1710,14 +1710,68 @@ function qrFake(seed) {
 }
 
 /* ---------- Avisos (sino) ---------- */
-$("#btn-avisos").addEventListener("click", () => {
-  $("#btn-avisos .dot")?.remove();
-  const prox = APRESENTACOES.find((a) => parseData(a.data) >= hoje());
-  sheet(`<h3>Avisos</h3><div class="list">
-    <div class="li"><span class="li-ico">${icon("star")}</span><div class="li-txt"><strong>Hidroginástica 60+</strong><span>Inscrições abertas para aulas gratuitas.</span></div></div>
-    ${prox ? `<div class="li"><span class="li-ico">${icon("music")}</span><div class="li-txt"><strong>${esc(prox.titulo)}</strong><span>${fmtData(prox.data)} · ${esc(prox.local)}</span></div></div>` : ""}
-    <div class="li"><span class="li-ico">${icon("calendar")}</span><div class="li-txt"><strong>Reunião de pais</strong><span>28 de novembro, 14h, na sede.</span></div></div>
-  </div><button class="btn block mt-16" style="margin-top:20px" data-close>Fechar</button>`);
+// Mostra: notificações enviadas pelo ICM, comunicados, autorizações e faltas do aluno, e as próximas apresentações.
+// A bolinha só aparece quando há algum aviso que este aparelho ainda não abriu.
+const SINO_VISTOS = "icmapp-sino-vistos";
+const SINO_ICONE = { aviso: "bell", comunicado: "news", autorizacao: "pen", falta: "info", apresentacao: "music" };
+let sinoCache = null;
+function sinoVistos() { try { return new Set(JSON.parse(localStorage.getItem(SINO_VISTOS) || "[]")); } catch { return new Set(); } }
+
+async function itensSino(forcar) {
+  if (!forcar && sinoCache && Date.now() - sinoCache.em < 60000) return sinoCache.itens;
+  const varios = ALUNOS.length > 1;
+  const listas = ALUNOS.length
+    ? await Promise.all(ALUNOS.map((a) => DB.sino(a).then((r) => (r.itens || []).map((i) => ({ ...i, aluno: varios && !/^(push|com):/.test(i.id) ? (a.nome || "").split(" ")[0] : "", chave: /^(push|com):/.test(i.id) ? i.id : i.id + "@" + a.matricula }))).catch(() => [])))
+    : [await DB.sinoPublico().then((r) => (r.itens || []).map((i) => ({ ...i, chave: i.id }))).catch(() => [])];
+  const mapa = new Map();
+  listas.flat().forEach((i) => { if (!mapa.has(i.chave)) mapa.set(i.chave, i); });
+  // Próximas apresentações (até 30 dias)
+  const limite = new Date(hoje().getTime() + 30 * 864e5);
+  APRESENTACOES.filter((a) => { const d = parseData(a.data); return d >= hoje() && d <= limite; }).slice(0, 2).forEach((a) => {
+    const chave = "apr:" + a.data + ":" + a.titulo;
+    mapa.set(chave, { id: chave, chave, tipo: "apresentacao", titulo: a.titulo, texto: `${fmtData(a.data)}${a.local ? " · " + a.local : ""}`, url: "#/calendario?aba=apresentacoes", em: a.data });
+  });
+  // Ordem: pendências da família, depois avisos e comunicados (mais novos primeiro), por fim as apresentações
+  const grupo = (i) => (i.tipo === "falta" || i.tipo === "autorizacao" ? 0 : i.tipo === "apresentacao" ? 2 : 1);
+  const itens = [...mapa.values()].sort((a, b) => (grupo(a) - grupo(b)) || (grupo(a) === 2 ? String(a.em).localeCompare(String(b.em)) : String(b.em || "").localeCompare(String(a.em || ""))));
+  sinoCache = { em: Date.now(), itens };
+  return itens;
+}
+
+async function atualizarPontoSino(forcar) {
+  const itens = await itensSino(forcar).catch(() => []);
+  const vistos = sinoVistos(), btn = $("#btn-avisos");
+  const novos = itens.filter((i) => !vistos.has(i.chave)).length;
+  btn.querySelector(".dot")?.remove();
+  if (novos) btn.insertAdjacentHTML("beforeend", '<span class="dot"></span>');
+  btn.setAttribute("aria-label", novos ? `Avisos (${novos} novo${novos > 1 ? "s" : ""})` : "Avisos");
+}
+
+function quandoSino(i) {
+  if (!i.em) return "";
+  const s = String(i.em);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return fmtData(s);
+  const d = new Date(s), dias = Math.floor((hoje() - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return dias <= 0 ? "hoje" : dias === 1 ? "ontem" : dias < 7 ? `há ${dias} dias` : d.toLocaleDateString("pt-BR");
+}
+
+$("#btn-avisos").addEventListener("click", async () => {
+  const bg = sheet(`<h3>Avisos</h3><div class="list" data-sino><div class="skeleton" style="height:64px;margin-bottom:10px"></div><div class="skeleton" style="height:64px"></div></div>
+    <button class="btn block" style="margin-top:20px" data-close>Fechar</button>`);
+  const itens = await itensSino(true).catch(() => []);
+  const vistos = sinoVistos();
+  const box = bg.querySelector("[data-sino]");
+  if (!box) return;
+  box.innerHTML = itens.length ? itens.map((i) => {
+    const tag = i.url ? "a" : "div", novo = !vistos.has(i.chave);
+    return `<${tag} class="li sino-item${novo ? " novo" : ""}"${i.url ? ` href="${esc(i.url)}" data-close` : ""}>
+      <span class="li-ico">${icon(SINO_ICONE[i.tipo] || "bell")}</span>
+      <div class="li-txt"><strong>${esc(i.titulo || "Aviso")}${i.aluno ? ` <span class="xs muted">· ${esc(i.aluno)}</span>` : ""}</strong><span>${esc(i.texto || "")}</span>
+      <span class="xs muted">${esc(quandoSino(i))}</span></div></${tag}>`;
+  }).join("") : `<p class="small muted" style="padding:12px 0">Nenhum aviso por enquanto.${ALUNOS.length ? "" : " Entre com a matrícula do aluno para ver também os avisos da turma."}</p>`;
+  itens.forEach((i) => vistos.add(i.chave));
+  localStorage.setItem(SINO_VISTOS, JSON.stringify([...vistos].slice(-300)));
+  atualizarPontoSino();
 });
 
 view.addEventListener("click", (e) => {
@@ -1858,7 +1912,9 @@ function contagemAbertura() {
 }
 
 Promise.all([DB.carregarPublico().finally(carregarSessao).finally(render), contagemAbertura()])
-  .finally(() => { $("#splash")?.classList.add("hide"); contarNumeros(); });
+  .finally(() => { $("#splash")?.classList.add("hide"); contarNumeros(); atualizarPontoSino(true); });
+// Confere avisos novos quando o app volta para a tela
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") atualizarPontoSino(); });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // Procura versão nova ao abrir e sempre que o app volta para a tela;

@@ -305,6 +305,9 @@ const DB = (() => {
       return error || !data ? { itens: [] } : data;
     },
     // Resumo do mês (frequência, faltas, avisos de ausência e comunicados); mes = "AAAA-MM"
+    async apostilas(aluno) {
+      return DB.servicoFamilia(aluno, "app_apostilas");
+    },
     async resumoMes(aluno, mes) {
       return DB.servicoFamilia(aluno, "app_resumo_mes", { p_mes: mes });
     },

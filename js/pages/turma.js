@@ -30,7 +30,7 @@
         </div>
       </div>
       <div class="row between wrap mb-4">
-        <div class="tabs">${[['aulas', 'Aulas', 'book'], ['plano', 'Plano do mês', 'clipboard'], ['alunos', 'Alunos', 'users'], ['frequencia', 'Frequência', 'userCheck'], ['fotos', 'Fotos', 'image'], ['relatorios', 'Relatórios', 'fileText']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
+        <div class="tabs">${[['aulas', 'Aulas', 'book'], ['plano', 'Plano do mês', 'clipboard'], ['alunos', 'Alunos', 'users'], ['frequencia', 'Frequência', 'userCheck'], ['fotos', 'Fotos', 'image'], ['apostila', 'Apostila', 'folder'], ['relatorios', 'Relatórios', 'fileText']].map(([k, n, ic]) => `<button class="tab ${k === tab0 ? 'active' : ''}" data-tab="${k}">${I(ic, 16)} ${n}</button>`).join('')}</div>
         <div class="row"><button class="btn btn-icon btn-sm" data-ym="-1" aria-label="Mês anterior">${I('chevronLeft', 16)}</button><b data-ymlabel style="min-width:150px;text-align:center;text-transform:capitalize"></b><button class="btn btn-icon btn-sm" data-ym="1" aria-label="Próximo mês">${I('chevronRight', 16)}</button></div>
       </div>
       <div data-panel></div>
@@ -156,6 +156,8 @@
         aulas.forEach(a => ui().photoPicker(panel.querySelector(`[data-g="${a.id}"]`), a.fotos, () => { }, { editable: false, aoAjustar: podeEd ? (f, enq) => ICM.fotos.salvar(f, enq).then(ok => ui().toast(ok ? 'Enquadramento salvo' : 'Não foi possível salvar o ajuste', ok ? 'ok' : 'warn')) : null }));
       },
 
+      async apostila() { await ICM.pages._apostilaTurma(panel, t, podeEd); },
+
       async relatorios() {
         const ano = ym.slice(0, 4);
         panel.innerHTML = `<div class="grid grid-3 tab-panel">
@@ -172,7 +174,9 @@
       }
     };
 
-    ui().tabs(el.querySelector('.tabs'), k => { cur = k; R[k](); });
+    const navMes = el.querySelector('[data-ymlabel]').parentElement;
+    navMes.hidden = cur === 'apostila';
+    ui().tabs(el.querySelector('.tabs'), k => { cur = k; navMes.hidden = k === 'apostila'; R[k](); });
     const eb = el.querySelector('[data-edit]'); if (eb) eb.addEventListener('click', () => ICM.pages._turmaForm(t));
     // "Registrar aula": se já existe aula planejada para hoje, abre ela em vez de duplicar
     const nb = el.querySelector('[data-nova]'); if (nb) nb.addEventListener('click', async () => {

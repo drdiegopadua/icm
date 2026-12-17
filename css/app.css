@@ -749,3 +749,11 @@ td[data-ck] { cursor: pointer; }
 /* Painel do conselho e portal do voluntário */
 .text-ok { color: var(--ok); font-weight: 700; }
 .text-bad { color: var(--danger); font-weight: 700; }
+
+/* Apostila da turma (arrastar para ordenar) */
+.apostila-item { align-items: flex-start; gap: 10px; }
+.apostila-item.oculto { opacity: .6; }
+.apostila-item.arrastando { opacity: .4; }
+.apostila-item.alvo { box-shadow: inset 0 3px 0 var(--primary); }
+.apostila-alca { cursor: grab; color: var(--muted); font-weight: 800; letter-spacing: -2px; padding: 8px 2px; user-select: none; }
+.apostila-num { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface-2); color: var(--muted); margin-top: 5px; }

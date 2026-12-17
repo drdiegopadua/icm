@@ -246,6 +246,7 @@ function telaInicio() {
     </section>` : ""}
 
     ${USUARIO && aluno ? `<a class="card resumo-atalho" href="#/resumo">${icon("calendar")}<div class="grow"><b>Resumo do mês</b><span class="small muted">Frequência, faltas, avisos e comunicados</span></div><span aria-hidden="true">›</span></a>` : ""}
+    ${USUARIO && aluno ? `<a class="card resumo-atalho" href="#/estudar">${icon("book")}<div class="grow"><b>Estudar em casa</b><span class="small muted">Partituras, músicas para ensaiar e tarefas das turmas</span></div><span aria-hidden="true">›</span></a>` : ""}
     ${USUARIO && aluno ? `<div id="home-faltas"></div>` : ""}
 
     ${prox ? `<section class="section">
@@ -1550,6 +1551,51 @@ async function carregarResumo(a, mes, box) {
     ${com.length ? com.map((c) => `<details class="resumo-com"><summary><b>${esc(c.titulo || "Comunicado")}</b> <span class="xs muted">${esc(dataCompleta(String(c.em).slice(0, 10)))}</span></summary><p class="small">${esc(c.texto || "")}</p></details>`).join("") : `<p class="small muted">Nenhum comunicado neste mês.</p>`}`;
 }
 
+/* ---------- Estudar em casa: apostila online de cada turma (montada pelo professor no ICM) ---------- */
+const ESTUDADO = "icmapp-estudado";
+const estudados = () => { try { return new Set(JSON.parse(localStorage.getItem(ESTUDADO) || "[]")); } catch { return new Set(); } };
+const marcarEstudado = (id, sim) => { const s = estudados(); sim ? s.add(id) : s.delete(id); try { localStorage.setItem(ESTUDADO, JSON.stringify([...s].slice(-500))); } catch {} };
+const urlMaterial = (a) => (a && a.path ? `${APP_CONFIG.supabaseUrl}/storage/v1/object/public/materiais/${String(a.path).split("/").map(encodeURIComponent).join("/")}` : "");
+const linkSeguro = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
+const ICONE_MATERIAL = { pdf: "doc", audio: "music", imagem: "star", link: "arrow", texto: "pen" };
+
+function telaEstudar() {
+  if (!ALUNOS.length) {
+    view.innerHTML = `<div class="auth"><h2>Estudar em casa</h2><p class="sub">Entre com a matrícula e o código do aluno para ver as partituras, músicas e tarefas que os professores prepararam.</p><a class="btn gold block" href="#/entrar">Entrar</a></div>`;
+    return;
+  }
+  view.innerHTML = `<p class="small muted" style="margin:0 0 12px">Os professores montam aqui o material de cada turma, na ordem de estudo. Marque o que já estudou.</p>
+    <div class="col-list">${ALUNOS.map((a, i) => `<section class="card" data-est="${i}"><span class="eyebrow">${esc(a.nome)}</span>
+    <div class="skeleton" style="height:120px;margin-top:12px"></div></section>`).join("")}</div>`;
+  ALUNOS.forEach((a, i) => carregarEstudar(a, view.querySelector(`[data-est="${i}"]`)));
+}
+
+async function carregarEstudar(a, box) {
+  const r = await DB.apostilas(a);
+  if (!box.isConnected) return;
+  const cab = `<span class="eyebrow">${esc(a.nome)}</span>`;
+  if (r.erro) { box.innerHTML = `${cab}<p class="small muted" style="margin-top:8px">${esc(r.erro)}</p>`; return; }
+  const turmas = (r.turmas || []).filter((t) => (t.itens || []).length);
+  if (!turmas.length) { box.innerHTML = `${cab}<p class="small muted" style="margin-top:8px">Ainda não há material de estudo nas turmas de ${esc((a.nome || "").split(" ")[0])}.</p>`; return; }
+  const feitos = estudados(), d0 = hoje(), hojeIso = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+  box.innerHTML = cab + turmas.map((t) => `<h3 class="resumo-sub">${esc(t.turma)}</h3>
+    <ol class="estudo-lista">${t.itens.map((x, n) => {
+      const url = x.tipo === "link" ? linkSeguro(x.url) : urlMaterial(x.arquivo);
+      const chave = `${t.turma_id}:${x.id}`, feito = feitos.has(chave);
+      const prazo = x.prazo ? `<span class="chip${x.prazo < hojeIso ? "" : " warn"}">Estudar até ${esc(fmtData(x.prazo))}</span>` : "";
+      const acao = !url ? "" : x.tipo === "audio" ? `<audio controls preload="none" src="${esc(url)}"></audio>`
+        : x.tipo === "imagem" ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="estudo-img" loading="lazy" src="${esc(url)}" alt="${esc(x.titulo || "")}"></a>`
+        : `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${icon(x.tipo === "pdf" ? "doc" : "arrow")} ${x.tipo === "pdf" ? "Abrir PDF" : "Abrir link"}</a>`;
+      return `<li class="estudo-item${feito ? " feito" : ""}"><span class="estudo-num">${n + 1}</span><div class="grow">
+        <div class="estudo-tit">${icon(ICONE_MATERIAL[x.tipo] || "doc")}<b>${esc(x.titulo || "")}</b></div>
+        ${x.descricao ? `<p class="small" style="white-space:pre-wrap;margin:6px 0 0">${esc(x.descricao)}</p>` : ""}
+        ${prazo ? `<div style="margin-top:6px">${prazo}</div>` : ""}
+        ${acao ? `<div class="estudo-acao">${acao}</div>` : ""}
+        <label class="estudo-feito"><input type="checkbox" data-feito="${esc(chave)}" ${feito ? "checked" : ""}> Já estudei</label></div></li>`;
+    }).join("")}</ol>`).join("");
+  box.querySelectorAll("[data-feito]").forEach((c) => c.addEventListener("change", () => { marcarEstudado(c.dataset.feito, c.checked); c.closest(".estudo-item").classList.toggle("feito", c.checked); }));
+}
+
 function telaServicos() {
   if (!ALUNOS.length) {
     view.innerHTML = `<div class="auth"><h2>Serviços da família</h2><p class="sub">Entre com a matrícula e o código do aluno para ver a declaração, as autorizações e os instrumentos.</p><a class="btn gold block" href="#/entrar">Entrar</a></div>`;
@@ -1781,8 +1827,8 @@ view.addEventListener("click", (e) => {
 
 /* ---------- Roteador ---------- */
 const ABAS = ["inicio", "aulas", "calendario", "van", "perfil"];
-const TITULOS = { resumo: "Resumo do mês", patrimonio: "Patrimônio", servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
-const MAE = { resumo: "inicio", patrimonio: "perfil", servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
+const TITULOS = { estudar: "Estudar em casa", resumo: "Resumo do mês", patrimonio: "Patrimônio", servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
+const MAE = { estudar: "inicio", resumo: "inicio", patrimonio: "perfil", servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
 
 function render() {
   if (pararVan) { pararVan(); pararVan = null; }
@@ -1803,7 +1849,7 @@ function render() {
   view.classList.toggle("sem-pad", rota === "van");
 
   const telas = {
-    inicio: telaInicio, resumo: () => telaResumo(params), aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil, patrimonio: telaPatrimonio,
+    inicio: telaInicio, estudar: telaEstudar, resumo: () => telaResumo(params), aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil, patrimonio: telaPatrimonio,
     projetos: () => telaProjetos(params), projeto: () => telaProjeto(param),
     matricula: () => telaMatricula(params), noticias: telaNoticias, noticia: () => telaNoticia(decodeURIComponent(param || "")),
     doar: telaDoar, ouvidoria: telaOuvidoria, servicos: telaServicos, sobre: telaSobre, privacidade: telaPrivacidade,

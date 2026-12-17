@@ -828,3 +828,16 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .sino-item { text-decoration: none; color: inherit; }
 .sino-item .li-txt > span { display: block; }
 .sino-item.novo strong::after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); margin-left: 8px; vertical-align: middle; }
+
+/* Estudar em casa (apostila da turma) */
+.estudo-lista { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.estudo-item { display: flex; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.05); }
+.estudo-item.feito { opacity: .65; }
+.estudo-item.feito .estudo-tit b { text-decoration: line-through; }
+.estudo-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--gold, #c9a55a); color: #1b1b1b; }
+.estudo-tit { display: flex; align-items: center; gap: 6px; }
+.estudo-tit svg { width: 18px; height: 18px; flex: none; }
+.estudo-acao { margin-top: 10px; }
+.estudo-acao audio { width: 100%; }
+.estudo-img { max-width: 100%; border-radius: 10px; display: block; }
+.estudo-feito { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }

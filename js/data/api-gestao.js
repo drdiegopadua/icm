@@ -400,6 +400,23 @@
     },
     async doVoluntario(voluntario_id) { return (await S().list('assinaturas', x => x.voluntario_id === voluntario_id && x.status !== 'cancelado')).sort((a, b) => (b.assinado_em || b.solicitado_em || '').localeCompare(a.assinado_em || a.solicitado_em || '')); },
     linkAssinar: token => linkApp(`/assinar/${token}`),
+    // Contrato do colaborador para assinar pelo celular (só a direção: tem remuneração e conta). O texto fica guardado no envio.
+    async solicitarContrato(equipe_id, { doc, titulo, modelo_id }) {
+      need('equipe.salarios');
+      const p = await S().get('equipe', equipe_id);
+      if (!p) throw new Error('Colaborador não encontrado.');
+      if (!doc) throw new Error('Gere o texto do contrato antes de enviar.');
+      for (const x of await S().list('contratos_assinatura', y => y.equipe_id === equipe_id && y.status === 'pendente')) await S().update('contratos_assinatura', x.id, { status: 'cancelado' });
+      const b = new Uint8Array(16); crypto.getRandomValues(b);
+      const x = await S().insert('contratos_assinatura', { token: Array.from(b, y => y.toString(16).padStart(2, '0')).join(''), tipo: 'contrato_equipe', equipe_id, titulo: titulo || 'Contrato', modelo_id: modelo_id || '', doc_pendente: doc, status: 'pendente', solicitado_em: u().today(), criado_por: me().id });
+      await audit('solicitar_assinatura', 'equipe', equipe_id, `${titulo || 'Contrato'} — ${p.nome}`);
+      return x;
+    },
+    async doColaborador(equipe_id) {
+      if (!can('equipe.salarios')) return [];
+      return (await S().list('contratos_assinatura', x => x.equipe_id === equipe_id && x.status !== 'cancelado')).sort((a, b) => String(b.assinado_em || b.solicitado_em || '').localeCompare(String(a.assinado_em || a.solicitado_em || '')));
+    },
+    async cancelarContrato(id) { need('equipe.salarios'); await S().update('contratos_assinatura', id, { status: 'cancelado' }); },
     async list({ aluno_id, status } = {}) {
       const l = await S().list('assinaturas', x => (!aluno_id || x.aluno_id === aluno_id) && (!status || x.status === status));
       const al = await S().list('alunos');
@@ -421,15 +438,16 @@
     },
     // Público (link enviado ao responsável)
     async porToken(token) {
+      const contrato = (x, nome, doc) => ({ ...x, colaborador: true, aluno: { nome, matricula: '', responsavel: nome }, signatario: nome, html: doc || '', titulo: x.titulo || 'Contrato' });
       if (S().modo === 'supabase') {
         const r = await S().rpc('assinatura_por_token', { p_token: String(token || '') });
-        if (!r) return null;
+        if (!r) { const c = await S().rpc('contrato_por_token', { p_token: String(token || '') }).catch(() => null); return c ? contrato(c, c.nome, c.doc) : null; }
         if (r.voluntario) return doVoluntario(r.assinatura, r.voluntario);
         const x = r.assinatura, a = r.aluno;
         return { ...x, aluno: { nome: a.nome, matricula: a.matricula, responsavel: (a.responsavel || {}).nome }, html: textoDocumento(x.tipo, a, r.ref), titulo: ICM.C.DOCS_ASSINATURA[x.tipo] };
       }
       const x = (await S().list('assinaturas')).find(s => s.token === token);
-      if (!x) return null;
+      if (!x) { const c = (await S().list('contratos_assinatura')).find(s => s.token === token); if (!c) return null; const e = await S().get('equipe', c.equipe_id); return contrato(c, (e || {}).nome || '', c.status === 'pendente' ? c.doc_pendente : ''); }
       if (x.voluntario_id) { const v = await S().get('voluntarios', x.voluntario_id); return v ? doVoluntario(x, v) : null; }
       const a = await S().get('alunos', x.aluno_id);
       let ref = null;
@@ -445,6 +463,13 @@
       if (!u().cpfValido(cpf)) throw new Error('CPF inválido.');
       if (!imagem) throw new Error('Faça sua assinatura no quadro.');
       const hash = await u().sha256(d.html);
+      if (d.colaborador) {
+        const dados = { status: 'assinado', signatario_nome: nome.trim(), signatario_cpf: String(cpf).replace(/\D/g, ''), assinatura_img: imagem, doc_hash: hash, user_agent: navigator.userAgent.slice(0, 200) };
+        if (S().modo === 'supabase') { await S().rpc('responder_contrato', { p_token: token, p: dados }); return hash; }
+        await S().update('contratos_assinatura', d.id, { ...dados, assinado_em: new Date().toISOString(), doc_html: d.html });
+        await S().update('equipe', d.equipe_id, { contrato_assinado_em: u().today(), contrato_assinatura_id: d.id });
+        return hash;
+      }
       if (S().modo === 'supabase') {
         await S().rpc('responder_assinatura', { p_token: token, p: { status: 'assinado', signatario_nome: nome.trim(), signatario_cpf: String(cpf).replace(/\D/g, ''), assinatura_img: imagem, doc_hash: hash, doc_html: d.html, user_agent: navigator.userAgent.slice(0, 200) } });
         return hash;

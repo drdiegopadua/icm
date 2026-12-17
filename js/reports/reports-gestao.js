@@ -143,7 +143,7 @@
   ICM.reports.register('equipe_contrato', {
     title: 'Contrato',
     steps: ['Lendo o cadastro', 'Preenchendo o modelo', 'Montando o contrato'],
-    build: async ({ id, modelo_id, extra, soCampos }) => {
+    build: async ({ id, modelo_id, extra, soCampos, soDoc }) => {
       const { sec, head, signs } = h();
       if (!ICM.auth.can('equipe.salarios')) throw new Error('Gerar o contrato é função da direção (a remuneração é restrita).');
       const p = await api().equipe.get(id);
@@ -215,6 +215,7 @@
         if (/[A-ZÁ-Ú]/.test(t) && t === t.toUpperCase()) return `<p style="${P};font-weight:800;text-align:left">${esc(t)}</p>`;
         return `<p style="${P}">${esc(t)}</p>`;
       }).join('');
+      if (soDoc) return { doc: `<div class="contrato-doc">${paras}</div>`, titulo: m.nome, modelo_id: m.id };
       let html = head(m.nome, `${p.nome} — ${campos.vinculo}`);
       html += sec(paras);
       if (m.assinaturas !== false) html += signs(`${p.nome} — Contratado(a)`, `${ICM.C.ORG.nome} — Direção`);
@@ -228,13 +229,13 @@
     steps: ['Lendo documento assinado', 'Conferindo integridade (hash)', 'Montando comprovante'],
     build: async ({ id }) => {
       const { sec, head, meta } = h();
-      const x = (await api().raw('assinaturas')).find(s => s.id === id);
+      const x = (await api().raw('assinaturas')).find(s => s.id === id) || (ICM.auth.can('equipe.salarios') ? (await api().raw('contratos_assinatura')).find(s => s.id === id) : null);
       if (!x) throw new Error('Assinatura não encontrada.');
-      const a = (x.voluntario_id ? await api().voluntarios.get(x.voluntario_id) : await api().alunos.get(x.aluno_id)) || {};
-      const titulo = ICM.C.DOCS_ASSINATURA[x.tipo] || 'Documento';
+      const a = (x.equipe_id ? await api().equipe.get(x.equipe_id) : x.voluntario_id ? await api().voluntarios.get(x.voluntario_id) : await api().alunos.get(x.aluno_id)) || {};
+      const titulo = x.equipe_id ? (x.titulo || 'Contrato') : (ICM.C.DOCS_ASSINATURA[x.tipo] || 'Documento');
       const conferido = x.doc_html && x.doc_hash ? (await U().sha256(x.doc_html)) === x.doc_hash : false;
       let html = head('Comprovante de Assinatura Eletrônica', `${titulo} — ${a.nome || ''}`);
-      html += meta([['Documento', titulo], x.voluntario_id ? ['Voluntário(a)', a.nome || ''] : ['Aluno(a)', `${a.nome || ''} (${a.matricula || ''})`], ['Situação', x.status === 'assinado' ? 'Assinado' : x.status === 'recusado' ? 'Recusado' : x.status], ['Solicitado em', U().fmtDate(x.solicitado_em)],
+      html += meta([['Documento', titulo], x.equipe_id ? ['Contratado(a)', a.nome || ''] : x.voluntario_id ? ['Voluntário(a)', a.nome || ''] : ['Aluno(a)', `${a.nome || ''} (${a.matricula || ''})`], ['Situação', x.status === 'assinado' ? 'Assinado' : x.status === 'recusado' ? 'Recusado' : x.status], ['Solicitado em', U().fmtDate(x.solicitado_em)],
         ['Assinado por', x.signatario_nome || '—'], ['CPF do signatário', x.signatario_cpf ? U().maskCPF(x.signatario_cpf) : '—'], ['Data e hora', x.assinado_em ? new Date(x.assinado_em).toLocaleString('pt-BR') : (x.recusado_em ? 'Recusado em ' + new Date(x.recusado_em).toLocaleString('pt-BR') : '—')], ['Dispositivo', (x.user_agent || '—').slice(0, 90)]]);
       if (x.status === 'recusado') html += sec(`<h2>Recusa</h2><p>${esc(x.motivo_recusa || 'Sem motivo informado.')}</p>`);
       if (x.doc_html) html += sec(`<h2>Texto assinado</h2><div style="border:1px solid #dbe5fb;border-radius:8px;padding:12px;font-size:11.5px">${x.doc_html}</div>`);

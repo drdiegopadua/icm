@@ -96,10 +96,10 @@
       dados() {
         panel.innerHTML = `<div class="grid grid-2 tab-panel"><div class="card"><div class="section-title">${I('user', 18)} Dados pessoais</div>${ui().kv([['CPF', p.cpf ? ICM.util.maskCPF(p.cpf) : ''], ['Nascimento', fmtDate(p.nascimento)], ['Telefone', p.telefone], ['E-mail', p.email], ['Login no sistema', (users.find(u => u.id === p.usuario_id) || {}).email || 'Sem acesso']])}</div>
           <div class="card"><div class="section-title">${I('fileText', 18)} Contrato</div>${ui().kv([['Vínculo', ICM.C.VINCULOS[p.vinculo]], ['Início', fmtDate(c.inicio)], ['Término', c.fim ? fmtDate(c.fim) : 'Indeterminado'], ['Carga semanal', c.carga_semanal ? c.carga_semanal + ' horas' : ''], ['Remuneração', c.remuneracao != null ? money(c.remuneracao) : (ICM.auth.can('equipe.salarios') ? '' : 'Restrito à direção')], ['Projetos', (p.projeto_ids || []).map(id => (projetos.find(x => x.id === id) || {}).nome).join(', ')]])}
-            ${c.fim ? `<div class="row mt-4"><button class="btn btn-sm" data-renova>${I('refresh', 14)} Renovar contrato</button></div>` : ''}${ICM.auth.can('equipe.salarios') ? `<div class="row mt-4"><button class="btn btn-sm" data-gera-contrato>${I('fileText', 14)} Gerar contrato</button></div>` : ''}</div>
+            ${c.fim ? `<div class="row mt-4"><button class="btn btn-sm" data-renova>${I('refresh', 14)} Renovar contrato</button></div>` : ''}${ICM.auth.can('equipe.salarios') ? `<div class="row mt-4"><button class="btn btn-sm" data-gera-contrato>${I('fileText', 14)} Gerar ou enviar contrato</button></div><div data-assin-contrato class="mt-4"></div>` : ''}</div>
           <div class="card span-all"><div class="card-head"><div class="section-title" style="margin:0">${I('wallet', 18)} Conta para pagamento</div>${ICM.auth.can('equipe.salarios') ? `<button class="btn btn-sm" data-banco>${I('edit', 14)} ${p.banco ? 'Editar' : 'Cadastrar'} conta</button>` : ''}</div>
             ${p._bancoRestrito ? `<div class="sens-lock">${I('lock', 16)} Dados bancários visíveis apenas para a direção.</div>` : p.banco ? `${ui().kv([['Titular', p.banco.titular], ['CPF/CNPJ do titular', p.banco.cpf_titular], ['Banco', p.banco.banco], ['Agência', p.banco.agencia], ['Conta', p.banco.conta], ['Tipo', ICM.C.TIPOS_CONTA[p.banco.tipo_conta] || ''], ['Chave PIX', p.banco.pix ? `${p.banco.pix} (${ICM.C.TIPOS_PIX[p.banco.tipo_pix] || ''})` : '']])}
-              ${p.banco.titular && norm(p.banco.titular) !== norm(p.nome) ? `<div class="sens-lock mt-4">${I('alert', 16)} A conta não está no nome do colaborador. Pagamentos de recurso público devem ir para conta do próprio contratado.</div>` : ''}
+              ${p.banco.titular && norm(p.banco.titular) !== norm(p.nome) && norm(p.banco.titular) !== norm((p.empresa || {}).razao || '') ? `<div class="sens-lock mt-4">${I('alert', 16)} A conta não está no nome do colaborador. Pagamentos de recurso público devem ir para conta do próprio contratado.</div>` : ''}
               ${(p.documentos || []).some(d => d.tipo === 'bancario' && d.arquivo) ? `<div class="xs mt-4" style="color:var(--ok)">${I('check', 12)} Comprovante da conta anexado na aba Documentos</div>` : `<div class="xs muted mt-4">Anexe o comprovante da conta na aba Documentos.</div>`}` : ui().empty('Nenhuma conta cadastrada', 'wallet')}</div></div>`;
         const bb = panel.querySelector('[data-banco]'); if (bb) bb.addEventListener('click', () => {
           const b = p.banco || { titular: p.nome, cpf_titular: p.cpf };
@@ -111,6 +111,20 @@
           const m = ui().modal({ title: 'Renovar contrato', size: 'sm', body: `<form class="col">${ui().field({ name: 'fim', label: 'Novo término', type: 'date', value: ICM.util.addDays(c.fim, 365) })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Renovar</button>` });
           m.$('[data-ok]').addEventListener('click', async () => { m.close(); await salvar({ contrato: { ...c, fim: m.$('[name=fim]').value } }, 'Contrato renovado'); });
         });
+        const mostrarLink = link => {
+          const m = ui().modal({ title: 'Link do contrato para assinar', size: 'sm', body: `<p class="small">Envie este link para ${esc(p.nome)} assinar pelo celular${p.telefone ? '' : ' (não há telefone no cadastro)'}:</p><input class="input" readonly value="${esc(link)}" data-link>`, foot: `<button class="btn" data-close>Fechar</button><button class="btn btn-primary" data-copiar>${I('check', 16)} Copiar link</button>` });
+          m.$('[data-copiar]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(link); ui().toast('Link copiado', 'ok'); } catch (er) { m.$('[data-link]').select(); } });
+        };
+        const ac = panel.querySelector('[data-assin-contrato]');
+        if (ac) ICM.api.assinaturas.doColaborador(p.id).then(l => {
+          if (!l.length) return;
+          const ST = { pendente: ['Aguardando assinatura', 'warn'], assinado: ['Assinado', 'ok'], recusado: ['Recusado', 'danger'] };
+          ac.innerHTML = `<div class="xs muted bold mb-2">CONTRATOS ENVIADOS PARA ASSINAR</div>${l.map(x => `<div class="list-item"><div class="grow"><b class="small">${esc(x.titulo || 'Contrato')}</b><div class="xs muted">Enviado em ${fmtDate(x.solicitado_em)}${x.assinado_em ? ' · assinado em ' + fmtDate(String(x.assinado_em).slice(0, 10)) : ''}</div></div>${ui().badge((ST[x.status] || [x.status])[0], (ST[x.status] || [, 'neutral'])[1])}
+            ${x.status === 'assinado' ? `<button class="btn btn-sm btn-ghost" data-comprov-ct="${esc(x.id)}">${I('fileText', 14)} Comprovante</button>` : ''}${x.status === 'pendente' ? `<button class="btn btn-sm btn-ghost" data-link-ct="${esc(x.token)}">${I('send', 14)} Link</button><button class="btn btn-icon btn-sm btn-ghost" data-cancela-ct="${esc(x.id)}" aria-label="Cancelar envio">${I('x', 14)}</button>` : ''}</div>`).join('')}`;
+          ac.querySelectorAll('[data-comprov-ct]').forEach(b => b.addEventListener('click', () => ICM.reports.generate('assinatura_comprovante', { id: b.dataset.comprovCt })));
+          ac.querySelectorAll('[data-link-ct]').forEach(b => b.addEventListener('click', () => mostrarLink(ICM.api.assinaturas.linkAssinar(b.dataset.linkCt))));
+          ac.querySelectorAll('[data-cancela-ct]').forEach(b => b.addEventListener('click', async () => { if (!(await ui().confirm({ title: 'Cancelar envio', text: 'O link deixa de funcionar e o contrato não poderá mais ser assinado por ele.', ok: 'Cancelar envio' }))) return; await ui().run(() => ICM.api.assinaturas.cancelarContrato(b.dataset.cancelaCt), 'Envio cancelado'); ICM.app.reload(); }));
+        }).catch(() => { });
         const gc = panel.querySelector('[data-gera-contrato]'); if (gc) gc.addEventListener('click', async () => {
           const modelos = await ICM.api.equipe.modelosContrato();
           // Sugere pelo vínculo e pela área dos projetos (música x esporte)
@@ -124,7 +138,7 @@
             ['Pagamento', [['nf_prazo', 'Emissão da nota fiscal', 'span-2'], ['pagamento_prazo', 'Data do pagamento', 'span-2']]],
             ['Testemunhas', [['testemunha1_nome', 'Testemunha 1: nome'], ['testemunha1_cpf', 'Testemunha 1: CPF'], ['testemunha2_nome', 'Testemunha 2: nome'], ['testemunha2_cpf', 'Testemunha 2: CPF']]]
           ];
-          const m = ui().modal({ title: 'Gerar contrato', size: 'wide', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div data-digitar class="col"><div class="xs muted">Carregando os dados…</div></div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar contrato</button>` });
+          const m = ui().modal({ title: 'Gerar contrato', size: 'wide', body: `<form class="col">${ui().field({ name: 'modelo_id', label: 'Modelo', type: 'select', value: sugerido && sugerido.id, options: modelos.map(x => [x.id, x.nome]) })}<div data-digitar class="col"><div class="xs muted">Carregando os dados…</div></div></form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn" data-enviar>${I('edit', 16)} Enviar para assinar pelo celular</button><button class="btn btn-primary" data-ok>${I('fileText', 16)} Gerar para imprimir</button>` });
           const box = m.$('[data-digitar]');
           const montar = async () => {
             box.innerHTML = '<div class="xs muted">Carregando os dados…</div>';
@@ -136,12 +150,24 @@
           };
           m.$('[name=modelo_id]').addEventListener('change', () => montar().catch(e => { box.innerHTML = `<div class="xs muted">${esc(e.message)}</div>`; }));
           montar().catch(e => { box.innerHTML = `<div class="xs muted">${esc(e.message)}</div>`; });
-          m.$('[data-ok]').addEventListener('click', async () => {
+          const conferir = async enviar => {
             const d = ICM.util.formData(m.$('form')); const extra = d.extra || {};
             const faltam = DIGITAR.flatMap(([, fs]) => fs).filter(([k]) => k in extra && !String(extra[k] || '').trim()).map(([, rot]) => rot);
-            if (faltam.length && !(await ui().confirm({ title: 'Campos em branco', text: `Ficaram em branco: ${faltam.join(', ')}. Eles saem como linha para preencher à mão. Gerar assim mesmo?`, ok: 'Gerar assim mesmo' }))) return;
-            m.close(); ICM.reports.generate('equipe_contrato', { id: p.id, modelo_id: d.modelo_id, extra });
-          });
+            if (faltam.length && !(await ui().confirm({ title: 'Campos em branco', text: `Ficaram em branco: ${faltam.join(', ')}. Eles saem como linha${enviar ? ' no contrato que o professor vai assinar' : ' para preencher à mão'}. Continuar assim mesmo?`, ok: 'Continuar' }))) return null;
+            return { modelo_id: d.modelo_id, extra };
+          };
+          m.$('[data-ok]').addEventListener('click', async () => { const c = await conferir(false); if (!c) return; m.close(); ICM.reports.generate('equipe_contrato', { id: p.id, ...c }); });
+          m.$('[data-enviar]').addEventListener('click', e => ui().busy(e.currentTarget, async () => {
+            const c = await conferir(true); if (!c) return;
+            const r = await ICM.reports.build('equipe_contrato', { id: p.id, ...c, soDoc: true });
+            const x = await ui().run(() => ICM.api.assinaturas.solicitarContrato(p.id, r));
+            m.close();
+            const link = ICM.api.assinaturas.linkAssinar(x.token);
+            const texto = `Olá, ${String(p.nome).split(' ')[0]}! Segue o seu contrato com o ${ICM.C.ORG.nome} (*${r.titulo}*). Leia com calma e assine pelo celular neste link:\n${link}`;
+            if (p.telefone && ICM.wa) await ICM.wa.abrir({ tipo: 'assinatura', aluno_id: '', aluno: '', responsavel: p.nome, telefone: p.telefone, texto, key: `assin-contrato:${p.id}:${x.id}` });
+            else mostrarLink(link);
+            ICM.app.reload();
+          }).catch(() => { }));
         });
       },
       docs() {

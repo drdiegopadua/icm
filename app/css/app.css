@@ -797,3 +797,9 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .guia-passos { margin: 0 0 6px 18px; padding: 0; font-size: 13px; line-height: 1.5; }
 .guia-passos li { margin-bottom: 6px; }
 .guia-van code { font-size: 12px; word-break: break-all; }
+
+/* Patrimônio (área da coordenação no app) */
+.pat-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 10px; }
+.pat-foto { margin: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--sh-out); background: var(--surface, #fff); }
+.pat-foto img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.pat-foto figcaption { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }

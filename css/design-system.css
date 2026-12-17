@@ -416,3 +416,10 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Fotos do estado do bem (ICM, página do bem) */
+.pat-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-top: 10px; }
+.pat-foto { margin: 0; border-radius: 12px; overflow: hidden; box-shadow: var(--sh-out); background: var(--surface, #fff); display: flex; flex-direction: column; }
+.pat-foto img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.pat-foto figcaption { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.pat-foto .btn { margin: 0 10px 10px; align-self: flex-start; }

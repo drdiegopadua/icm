@@ -305,6 +305,14 @@ const DB = (() => {
     async solicitarAtualizacao(aluno, campos) {
       return DB.servicoFamilia(aluno, "app_solicitar_atualizacao", { p_aluno: aluno.id, p_campos: campos });
     },
+    // Patrimônio pelo App: só funciona com login da coordenação (o banco confere)
+    async patrimonioLista() { const { data, error } = await sb.rpc("app_patrimonio_lista"); return error ? { erro: "Não foi possível carregar o patrimônio." } : data; },
+    async patrimonioDetalhe(id) { const { data, error } = await sb.rpc("app_patrimonio_detalhe", { p_id: id }); return error ? { erro: "Não foi possível abrir este bem." } : data; },
+    async patrimonioAlunos() { const { data, error } = await sb.rpc("app_patrimonio_alunos"); return error ? { erro: "Não foi possível carregar os alunos." } : data; },
+    async patrimonioCadastrar(p) { const { data, error } = await sb.rpc("app_patrimonio_cadastrar", { p }); return error ? { erro: "Não foi possível cadastrar agora." } : data; },
+    async patrimonioEmprestar(p) { const { data, error } = await sb.rpc("app_patrimonio_emprestar", { p }); return error ? { erro: "Não foi possível emprestar agora." } : data; },
+    async patrimonioReceber(p) { const { data, error } = await sb.rpc("app_patrimonio_receber", { p }); return error ? { erro: "Não foi possível registrar a devolução." } : data; },
+    async patrimonioFoto(p) { const { data, error } = await sb.rpc("app_patrimonio_foto", { p }); return error ? { erro: "Não foi possível enviar a foto." } : data; },
     // A família escolhe ou troca o ponto de embarque da van (o banco confere matrícula e código)
     async atualizarPontoVan(aluno, ponto) {
       return DB.servicoFamilia(aluno, "app_atualizar_ponto_van", { p_ponto: ponto });

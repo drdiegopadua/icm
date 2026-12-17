@@ -715,6 +715,182 @@ function guiaMotorista() {
   </details>`;
 }
 
+/* ----- Patrimônio pelo App (só coordenação/administração) ----- */
+const CAT_PAT = { informatica: "Informática", climatizacao: "Climatização", eletrodomestico: "Eletrodomésticos", audio_video: "Áudio e vídeo", instrumento: "Instrumentos musicais", esportivo: "Material esportivo", jardinagem: "Ferramentas e jardinagem", mobiliario: "Mobiliário", outro: "Outros" };
+const ESTADO_PAT = { novo: "Novo", bom: "Bom", regular: "Regular", ruim: "Ruim", inservivel: "Inservível" };
+const DEVOLUCAO_PAT = { bom: "Voltou em bom estado", ruim: "Voltou com avaria", inservivel: "Ficou inservível", extraviado: "Não foi devolvido (extravio)" };
+const opcoes = (mapa, sel) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v)}</option>`).join("");
+
+// Reduz a foto antes de enviar (cabe no banco e carrega rápido)
+async function comprimirFoto(file, max = 1024, qualidade = 0.75) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", qualidade);
+}
+
+async function telaPatrimonio() {
+  if (!USUARIO) return telaPedirLogin("Entre para ver o patrimônio.", "patrimonio");
+  if (PAPEL !== "coordenacao") {
+    view.innerHTML = `<div class="card inset folga">${icon("shield")}<div><b>Acesso restrito</b><br><span class="small muted">Esta área é só para a coordenação e a administração.</span></div></div>`;
+    return;
+  }
+  view.innerHTML = `<section class="section"><div class="section-head"><h2>Patrimônio</h2><button class="btn btn-sm" id="pat-novo">+ Cadastrar bem</button></div><div id="pat-corpo"><div class="skeleton" style="height:120px"></div></div></section>`;
+  $("#pat-novo").addEventListener("click", formCadastrar);
+  listarPatrimonio();
+}
+
+const corpoPat = () => $("#pat-corpo");
+
+async function listarPatrimonio() {
+  const r = await DB.patrimonioLista();
+  if (!corpoPat()) return;
+  if (r?.erro || r?.erro === undefined && !r?.itens) { corpoPat().innerHTML = `<p class="muted small">${esc(r?.erro || "Sem resposta do servidor.")}</p>`; return; }
+  if (r.erro) { corpoPat().innerHTML = `<p class="muted small">${esc(r.erro)}</p>`; return; }
+  const itens = r.itens || [];
+  if (!itens.length) { corpoPat().innerHTML = `<p class="muted small">Nenhum bem cadastrado ainda. Toque em “Cadastrar bem”.</p>`; return; }
+  corpoPat().innerHTML = itens.map((i) => {
+    const disp = i.situacao === "ativo" ? Math.max(0, i.quantidade - i.emprestados) : 0;
+    return `<button class="card row-between" data-pat="${esc(i.id)}" style="width:100%;text-align:left;margin-bottom:10px;gap:14px">
+      <div><b>${esc(i.nome)}</b><div class="small muted">${esc(i.tombo || "")} · ${esc(CAT_PAT[i.categoria] || "")}</div>
+      <div class="small muted">${esc(i.local || "Sem local")} · ${esc(ESTADO_PAT[i.estado] || i.estado || "")}</div></div>
+      <div style="text-align:right"><div class="small"><b>${disp}</b> de ${i.quantidade} disp.</div><div class="small muted">${i.qtd_fotos} foto(s)</div></div></button>`;
+  }).join("");
+  corpoPat().querySelectorAll("[data-pat]").forEach((b) => b.addEventListener("click", () => detalhePatrimonio(b.dataset.pat)));
+}
+
+async function detalhePatrimonio(id) {
+  corpoPat().innerHTML = `<div class="skeleton" style="height:160px"></div>`;
+  const r = await DB.patrimonioDetalhe(id);
+  if (!corpoPat()) return;
+  if (!r || r.erro || !r.item) { corpoPat().innerHTML = `<p class="muted small">${esc(r?.erro || "Não foi possível abrir este bem.")}</p><button class="btn ghost" id="pat-voltar">Voltar</button>`; $("#pat-voltar").addEventListener("click", listarPatrimonio); return; }
+  const it = r.item, emps = r.emprestimos || [];
+  const ativos = emps.filter((e) => e.status === "ativo");
+  const disp = it.situacao === "ativo" ? Math.max(0, it.quantidade - ativos.reduce((s, e) => s + e.quantidade, 0)) : 0;
+  corpoPat().innerHTML = `
+    <button class="btn ghost btn-sm" id="pat-voltar" style="margin-bottom:12px">← Voltar à lista</button>
+    <div class="card"><span class="eyebrow">${esc(it.tombo || "")}</span>
+      <h3 style="margin:6px 0 8px">${esc(it.nome)}</h3>
+      <div class="small muted">${esc(CAT_PAT[it.categoria] || "")}${it.marca ? " · " + esc(it.marca) : ""}${it.modelo ? " " + esc(it.modelo) : ""}</div>
+      <div class="small" style="margin-top:8px">Estado: <b>${esc(ESTADO_PAT[it.estado] || it.estado || "—")}</b> · Local: ${esc(it.local || "—")} · Disponível: <b>${disp}</b> de ${it.quantidade}</div>
+      ${it.emprestavel && disp > 0 && it.situacao === "ativo" ? `<button class="btn gold block" style="margin-top:12px" id="pat-emprestar">Emprestar</button>` : ""}
+    </div>
+
+    <section class="section"><div class="section-head"><h2>Estado do bem (fotos)</h2></div>
+      ${(it.fotos || []).length ? `<div class="pat-fotos">${it.fotos.slice().reverse().map((f) => `<figure class="pat-foto"><img src="${f.imagem}" alt="${esc(f.legenda || "Foto do bem")}"><figcaption><b>${esc(f.legenda || "Sem legenda")}</b><span class="xs muted">${esc(f.data || "")} · ${esc(f.autor || "")}</span></figcaption></figure>`).join("")}</div>` : `<p class="small muted">Nenhuma foto ainda.</p>`}
+      <div class="card inset" style="margin-top:12px"><label class="small bold">Nova foto</label>
+        <input type="file" accept="image/*" id="pat-foto-arq" style="margin:8px 0">
+        <input class="input" id="pat-foto-leg" maxlength="200" placeholder="Legenda (opcional): ex.: kimono com mancha na manga">
+        <button class="btn block" style="margin-top:10px" id="pat-foto-env" disabled>Enviar foto</button>
+        <p class="small muted" id="pat-foto-msg" aria-live="polite"></p></div>
+    </section>
+
+    <section class="section"><div class="section-head"><h2>Empréstimos em aberto</h2></div>
+      ${ativos.length ? ativos.map((e) => `<div class="card inset" style="margin-bottom:10px">
+        <b>${esc(e.tomador)}</b> · ${e.quantidade}x · ${esc(e.numero || "")}
+        <div class="small muted">Saiu ${esc(e.data_saida || "")} · devolver até ${esc(e.previsao || "—")}</div>
+        <div class="field" style="margin-top:10px"><label class="small">Como voltou?</label><select id="dev-est-${esc(e.id)}">${opcoes(DEVOLUCAO_PAT, "bom")}</select></div>
+        <input class="input" id="dev-obs-${esc(e.id)}" maxlength="300" placeholder="Observação (opcional)" style="margin-top:8px">
+        <button class="btn gold block" style="margin-top:10px" data-receber="${esc(e.id)}">Registrar devolução</button>
+      </div>`).join("") : `<p class="small muted">Nenhum empréstimo em aberto.</p>`}
+    </section>`;
+
+  $("#pat-voltar").addEventListener("click", listarPatrimonio);
+  $("#pat-emprestar")?.addEventListener("click", () => formEmprestar(it, disp));
+  const arq = $("#pat-foto-arq"), env = $("#pat-foto-env"), msg = $("#pat-foto-msg");
+  arq.addEventListener("change", () => { env.disabled = !arq.files[0]; });
+  env.addEventListener("click", async () => {
+    env.disabled = true; msg.textContent = "Enviando foto…";
+    try {
+      const imagem = await comprimirFoto(arq.files[0]);
+      const r2 = await DB.patrimonioFoto({ item_id: it.id, imagem, legenda: $("#pat-foto-leg").value.trim() });
+      if (r2?.erro) { msg.textContent = r2.erro; env.disabled = false; return; }
+      toast("Foto guardada."); detalhePatrimonio(it.id);
+    } catch (e) { msg.textContent = "Não foi possível ler esta foto. Tente outra."; env.disabled = false; }
+  });
+  corpoPat().querySelectorAll("[data-receber]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.receber;
+    b.disabled = true;
+    const r2 = await DB.patrimonioReceber({ emprestimo_id: id, estado_devolucao: $(`#dev-est-${id}`).value, obs: $(`#dev-obs-${id}`).value.trim() });
+    if (r2?.erro) { b.disabled = false; return toast(r2.erro); }
+    toast("Devolução registrada."); detalhePatrimonio(it.id);
+  }));
+}
+
+function formCadastrar() {
+  corpoPat().innerHTML = `
+    <button class="btn ghost btn-sm" id="pat-voltar" style="margin-bottom:12px">← Voltar à lista</button>
+    <form class="card" id="pat-form">
+      <span class="eyebrow">Cadastrar bem</span>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Nome do bem<input class="input" name="nome" required maxlength="120" placeholder="Ex.: Violino 4/4"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Categoria<select class="input" name="categoria">${opcoes(CAT_PAT, "outro")}</select></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Quantidade<input class="input" name="quantidade" type="number" min="1" value="1"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Marca<input class="input" name="marca" maxlength="80"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Modelo<input class="input" name="modelo" maxlength="80"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Nº de série<input class="input" name="numero_serie" maxlength="80"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Local<input class="input" name="local" maxlength="120" placeholder="Sala, almoxarifado…"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Estado de conservação<select class="input" name="estado">${opcoes(ESTADO_PAT, "bom")}</select></label>
+      <label class="small bold" style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" name="emprestavel"> Pode ser emprestado</label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Observações<textarea class="input" name="observacoes" rows="2" maxlength="500"></textarea></label>
+      <button class="btn gold block" style="margin-top:16px" type="submit">Cadastrar</button>
+      <p class="small muted" id="pat-msg" aria-live="polite"></p>
+    </form>`;
+  $("#pat-voltar").addEventListener("click", listarPatrimonio);
+  $("#pat-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = ev.currentTarget, btn = f.querySelector("button[type=submit]");
+    const p = Object.fromEntries(new FormData(f).entries());
+    p.emprestavel = f.querySelector("[name=emprestavel]").checked;
+    p.quantidade = Number(p.quantidade || 1);
+    btn.disabled = true;
+    const r = await DB.patrimonioCadastrar(p);
+    if (r?.erro) { btn.disabled = false; $("#pat-msg").textContent = r.erro; return; }
+    toast(`Bem cadastrado: ${r.tombo}`); listarPatrimonio();
+  });
+}
+
+async function formEmprestar(item, disp) {
+  const alunos = (await DB.patrimonioAlunos())?.alunos || [];
+  const previsao = (() => { const d = hoje(); d.setDate(d.getDate() + 30); return iso(d); })();
+  corpoPat().innerHTML = `
+    <button class="btn ghost btn-sm" id="pat-voltar" style="margin-bottom:12px">← Voltar ao bem</button>
+    <form class="card" id="emp-form">
+      <span class="eyebrow">Emprestar · ${esc(item.nome)}</span>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Quem vai pegar
+        <select class="input" name="tipo"><option value="aluno">Aluno(a)</option><option value="terceiro">Pessoa de fora ou instituição</option></select></label>
+      <div data-t="aluno"><label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Aluno(a)
+        <select class="input" name="aluno_id"><option value="">Selecione…</option>${alunos.map((a) => `<option value="${esc(a.id)}">${esc(a.nome)} — ${esc(a.matricula || "")}</option>`).join("")}</select></label></div>
+      <div data-t="terceiro" hidden>
+        <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Nome<input class="input" name="t_nome" maxlength="120"></label>
+        <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">CPF / CNPJ<input class="input" name="t_doc" maxlength="30"></label>
+        <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Telefone<input class="input" name="t_tel" maxlength="30"></label>
+      </div>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Quantidade (disponível: ${disp})<input class="input" name="quantidade" type="number" min="1" max="${disp}" value="1"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Devolver até<input class="input" name="previsao" type="date" value="${previsao}"></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Estado na saída<select class="input" name="estado_saida">${opcoes(ESTADO_PAT, "bom")}</select></label>
+      <label class="small bold" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">Finalidade<input class="input" name="finalidade" maxlength="200" placeholder="Ex.: estudo em casa, evento…"></label>
+      <button class="btn gold block" style="margin-top:16px" type="submit">Registrar empréstimo</button>
+      <p class="small muted" id="emp-msg" aria-live="polite"></p>
+    </form>`;
+  const form = $("#emp-form");
+  const trocarTipo = () => { const t = form.querySelector("[name=tipo]").value; form.querySelector('[data-t="aluno"]').hidden = t !== "aluno"; form.querySelector('[data-t="terceiro"]').hidden = t !== "terceiro"; };
+  form.querySelector("[name=tipo]").addEventListener("change", trocarTipo);
+  $("#pat-voltar").addEventListener("click", () => detalhePatrimonio(item.id));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = form.querySelector("button[type=submit]");
+    const v = Object.fromEntries(new FormData(form).entries());
+    const p = { item_id: item.id, tipo: v.tipo, aluno_id: v.aluno_id || null, quantidade: Number(v.quantidade || 1), previsao: v.previsao, estado_saida: v.estado_saida, finalidade: v.finalidade || "", data_saida: iso(hoje()),
+      terceiro: { nome: v.t_nome || "", documento: v.t_doc || "", telefone: v.t_tel || "" } };
+    btn.disabled = true;
+    const r = await DB.patrimonioEmprestar(p);
+    if (r?.erro) { btn.disabled = false; $("#emp-msg").textContent = r.erro; return; }
+    toast(`Empréstimo ${r.numero} registrado.`); detalhePatrimonio(item.id);
+  });
+}
+
 /* ----- Painel do transporte: iniciar e encerrar rota ----- */
 async function painelRota() {
   const box = $("#painel-rota");
@@ -932,7 +1108,7 @@ function telaPerfil() {
   if (!USUARIO) return telaPedirLogin("Entre para ver seus alunos, carteirinhas e matrículas.", "perfil");
   view.innerHTML = `
     <div class="perfil-topo">${serra("serra-perfil")}<img src="icons/logo-transparente.png" alt="Instituto Cultural das Montanhas"></div>
-    ${ehEquipe() ? `<div class="card gold"><span class="eyebrow">Acesso da equipe</span><div style="font-weight:800;margin-top:6px">${PAPEL === "coordenacao" ? "Coordenação" : "Transporte"}</div><p class="small muted" style="margin:4px 0 12px">Você vê a van em tempo real e pode iniciar e encerrar as rotas.</p><a class="btn gold block" href="#/van">${icon("bus")} Operar a van</a></div>` : ""}
+    ${ehEquipe() ? `<div class="card gold"><span class="eyebrow">Acesso da equipe</span><div style="font-weight:800;margin-top:6px">${PAPEL === "coordenacao" ? "Coordenação" : "Transporte"}</div><p class="small muted" style="margin:4px 0 12px">Você vê a van em tempo real e pode iniciar e encerrar as rotas.</p><a class="btn gold block" href="#/van">${icon("bus")} Operar a van</a>${PAPEL === "coordenacao" ? `<a class="btn block" style="margin-top:10px" href="#/patrimonio">${icon("shield")} Patrimônio</a>` : ""}</div>` : ""}
     <section class="section">
       <div class="section-head"><h2>Meus alunos</h2></div>
       ${ALUNOS.length ? ALUNOS.map((a, i) => `
@@ -1489,8 +1665,8 @@ view.addEventListener("click", (e) => {
 
 /* ---------- Roteador ---------- */
 const ABAS = ["inicio", "aulas", "calendario", "van", "perfil"];
-const TITULOS = { servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
-const MAE = { servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
+const TITULOS = { patrimonio: "Patrimônio", servicos: "Serviços da família", projeto: "", projetos: "Projetos", noticia: "Notícia", noticias: "Notícias", doar: "Doar", ouvidoria: "Ouvidoria", sobre: "O Instituto", matricula: "Matrícula", privacidade: "Privacidade", entrar: "Entrar" };
+const MAE = { patrimonio: "perfil", servicos: "perfil", projeto: "inicio", projetos: "inicio", noticia: "inicio", noticias: "inicio", matricula: "perfil", doar: "inicio", ouvidoria: "perfil", sobre: "perfil", privacidade: "perfil", entrar: "perfil" };
 
 function render() {
   if (pararVan) { pararVan(); pararVan = null; }
@@ -1511,7 +1687,7 @@ function render() {
   view.classList.toggle("sem-pad", rota === "van");
 
   const telas = {
-    inicio: telaInicio, aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil,
+    inicio: telaInicio, aulas: telaAulas, calendario: () => telaCalendario(params), van: telaVan, perfil: telaPerfil, patrimonio: telaPatrimonio,
     projetos: () => telaProjetos(params), projeto: () => telaProjeto(param),
     matricula: () => telaMatricula(params), noticias: telaNoticias, noticia: () => telaNoticia(decodeURIComponent(param || "")),
     doar: telaDoar, ouvidoria: telaOuvidoria, servicos: telaServicos, sobre: telaSobre, privacidade: telaPrivacidade,

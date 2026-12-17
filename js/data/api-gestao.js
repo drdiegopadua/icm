@@ -147,7 +147,9 @@
       need('equipe.gerir'); const c = await S().getConfig(); const salvos = c && c.contratos_modelos;
       if (!salvos) return ICM.C.MODELOS_CONTRATO;
       // Modelo do sistema com versão nova substitui a cópia antiga salva (mesmo id)
-      return salvos.map(x => { const b = ICM.C.MODELOS_CONTRATO.find(y => y.id === x.id); return b && (b.versao || 1) > (x.versao || 1) ? b : x; });
+      const lista = salvos.map(x => { const b = ICM.C.MODELOS_CONTRATO.find(y => y.id === x.id); return b && (b.versao || 1) > (x.versao || 1) ? b : x; });
+      // Modelos novos do sistema (ex.: professor de esporte) entram mesmo quando já há uma lista salva
+      return lista.concat(ICM.C.MODELOS_CONTRATO.filter(b => !salvos.some(x => x.id === b.id)));
     },
     async salvarModelosContrato(lista) { need('equipe.gerir'); await S().setConfig({ contratos_modelos: lista }); await audit('editar', 'config', 'contratos', 'Modelos de contrato da equipe'); }
   };

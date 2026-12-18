@@ -91,6 +91,7 @@
     { href: '#/dashboard', icon: 'home', label: 'Início', match: /^\/(dashboard)?$/ },
     { label: 'Alunos', icon: 'users', itens: [
       { href: '#/alunos', icon: 'users', label: 'Alunos', desc: 'Matrícula, ficha e histórico', match: /^\/alunos/ },
+      { href: '#/pedidos-familia', icon: 'clipboard', label: 'Pedidos das famílias', desc: 'Ponto da van, cadastro e faltas para aceitar', match: /^\/pedidos-familia/, count: 'pedidos' },
       { href: '#/chamada', icon: 'userCheck', label: 'Chamada (celular)', desc: 'Presença rápida pelo QR da carteirinha', match: /^\/chamada/ },
       ICM.auth.can('espera.gerir') && { href: '#/espera', icon: 'list', label: 'Lista de espera', desc: 'Triagem e vagas', match: /^\/espera/ },
       ICM.auth.can('social.gerir') && { href: '#/social', icon: 'heartPulse', label: 'Acompanhamento social', desc: 'PIA, encaminhamentos à rede e evolução', match: /^\/social/ },
@@ -112,7 +113,6 @@
       { href: '#/avisos-celular', icon: 'bell', label: 'Avisos no celular', match: /^\/avisos-celular/ },
       { href: '#/ouvidoria-admin', icon: 'chat', label: 'Ouvidoria', match: /^\/ouvidoria-admin/ },
       { href: '#/autorizacoes', icon: 'shield', label: 'Autorizações das famílias', match: /^\/autorizacoes/ },
-      { href: '#/pedidos-familia', icon: 'users', label: 'Pedidos das famílias', match: /^\/pedidos-familia/ },
       { href: '#/reunioes', icon: 'users', label: 'Reuniões de pais', match: /^\/reunioes/ },
       { href: '#/voluntarios', icon: 'heart', label: 'Voluntários', match: /^\/voluntarios/ },
       ICM.auth.can('associados.gerir') && { href: '#/associados', icon: 'key', label: 'Associados', match: /^\/associados/, count: 'inadimplentes' },
@@ -176,9 +176,9 @@
     '#/auditoria': 'Sistema', '#/importar': 'Sistema', '#/dados': 'Sistema', '#/config': 'Sistema'
   };
 
-  let alertCount = 0, atrasoCount = 0, inadCount = 0, docsCount = 0, chatCount = 0, govCount = 0, espacoCount = 0;
-  const contagem = c => ({ alertas: alertCount, atrasos: atrasoCount, inadimplentes: inadCount, docs: docsCount, chat: chatCount, gov: govCount, espaco: espacoCount }[c] || 0);
-  const DICA = { espaco: 'Espaço do Supabase acima de 70%', alertas: 'Alunos em alerta de faltas', atrasos: 'Empréstimos atrasados', inadimplentes: 'Associados inadimplentes', docs: 'Documentos vencidos ou vencendo', gov: 'Mandatos vencendo ou encerrados', chat: 'Mensagens não lidas' };
+  let alertCount = 0, atrasoCount = 0, inadCount = 0, pedidosCount = 0, docsCount = 0, chatCount = 0, govCount = 0, espacoCount = 0;
+  const contagem = c => ({ alertas: alertCount, atrasos: atrasoCount, inadimplentes: inadCount, pedidos: pedidosCount, docs: docsCount, chat: chatCount, gov: govCount, espaco: espacoCount }[c] || 0);
+  const DICA = { pedidos: 'Pedidos das famílias para aceitar', espaco: 'Espaço do Supabase acima de 70%', alertas: 'Alunos em alerta de faltas', atrasos: 'Empréstimos atrasados', inadimplentes: 'Associados inadimplentes', docs: 'Documentos vencidos ou vencendo', gov: 'Mandatos vencendo ou encerrados', chat: 'Mensagens não lidas' };
 
   function shell(user) {
     root.innerHTML = `
@@ -336,6 +336,7 @@
     try { alertCount = (await ICM.api.assiduidade.alertas()).length; } catch (e) { alertCount = 0; }
     try { atrasoCount = (await ICM.api.emprestimos.list({ status: 'atrasado' })).length; } catch (e) { atrasoCount = 0; }
     try { docsCount = ICM.auth.can('docinst.ver') ? (await ICM.api.docsInst.list()).filter(d => d.status.nivel === 'danger').length : 0; } catch (e) { docsCount = 0; }
+    try { pedidosCount = ICM.auth.can('alunos.editar') ? (await Promise.all(['solicitacoes_cadastro', 'solicitacoes_justificativa'].map(c => ICM.store.list(c, x => x.status === 'pendente').catch(() => [])))).flat().length : 0; } catch (e) { pedidosCount = 0; }
     try { inadCount = ICM.auth.can('associados.gerir') ? (await ICM.api.associados.list()).filter(a => a.status === 'ativo' && !a.em_dia).length : 0; } catch (e) { inadCount = 0; }
     // Espaço do Supabase: mede no máximo 1 vez por hora por aba (só o administrador)
     try {

@@ -90,11 +90,12 @@
   /* ----- Pedidos das famílias: nada muda no banco sem o aceite da equipe ----- */
   const CAMPOS_CADASTRO = { 'van.ponto': 'Ponto da van', 'responsavel.telefone': 'Telefone do responsável', 'endereco.cep': 'CEP', 'endereco.logradouro': 'Logradouro', 'endereco.numero': 'Número', 'endereco.bairro': 'Bairro', 'escolaridade.escola': 'Escola' };
   ICM.pages.pedidosFamilia = async function (el) {
-    ICM.app.setCrumbs([['Início', '#/'], ['Pedidos das famílias']]);
+    ICM.app.setCrumbs([['Alunos', '#/alunos'], ['Pedidos das famílias']]);
     el.innerHTML = `<div class="page">
       <div class="page-head"><div><h1 class="page-title">Pedidos das famílias</h1>
         <div class="page-sub">O que a família pede pelo App só muda no sistema depois do seu aceite.</div></div></div>
       <div class="card mb-4"><h3>Aguardando aceite <span data-n></span></h3><div data-pedidos><div class="xs muted">Carregando…</div></div></div>
+      <div data-matriculas></div>
       <div class="card mb-4"><h3>Avisos de ausência</h3><div class="xs muted">Só informativo: não muda a chamada.</div><div data-avisos><div class="xs muted">Carregando…</div></div></div>
       <div class="card"><h3>Últimos respondidos</h3><div data-hist></div></div></div>`;
     const pedidosBox = el.querySelector('[data-pedidos]'), avisosBox = el.querySelector('[data-avisos]');
@@ -150,6 +151,7 @@
         try { await resolver(p, aceitar, motivo); ui().toast(aceitar ? 'Pedido aceito e aplicado.' : 'Pedido recusado.', 'ok'); }
         catch (e) { ui().toast(e.message, 'danger'); }
         await carregar();
+        ICM.app.refreshAlerts();
       };
       pedidosBox.querySelectorAll('[data-aceitar]').forEach(b => b.addEventListener('click', async () => {
         const p = pendentes.find(x => x.id === b.dataset.aceitar);
@@ -163,6 +165,10 @@
           foot: '<button class="btn" data-close>Cancelar</button><button class="btn btn-danger solid" data-ok>Recusar</button>' });
         m.$('[data-ok]').addEventListener('click', async () => { const t = m.$('[data-motivo]').value.trim(); m.close(); await executar(p, false, t); });
       }));
+
+      // Matrículas pedidas pelo App: a triagem (vaga, turma, documentos) é feita na Lista de espera
+      const novas = ICM.auth.can('espera.gerir') ? (await ICM.api.espera.list({ status: 'aguardando' }).catch(() => [])).filter(e => e.origem === 'app') : [];
+      el.querySelector('[data-matriculas]').innerHTML = !novas.length ? '' : `<div class="card mb-4"><div class="row between wrap"><div><h3>Matrículas pedidas pelo App <span class="badge warn">${novas.length}</span></h3><div class="xs muted">${esc(novas.slice(0, 5).map(e => e.nome).filter(Boolean).join(', '))}${novas.length > 5 ? '…' : ''}</div></div><a class="btn btn-sm" href="#/espera">Abrir a Lista de espera</a></div></div>`;
 
       const hojeIso = ICM.util.today();
       const proximos = avisos.filter(a => String(a.data) >= hojeIso).sort((a, b) => String(a.data).localeCompare(String(b.data)));

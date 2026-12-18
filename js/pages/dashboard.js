@@ -63,7 +63,9 @@
     const pms = await tentar(() => ICM.api.pedagogico.planos.list(hoje.slice(0, 7)), []);
     const planosPend = turmas.filter(t => t.status !== 'encerrada').filter(t => !pms.some(p => p.turma_id === t.id)).length;
     d.evasao = ICM.api.evasao ? new Set((await tentar(() => ICM.api.evasao(), []) || []).filter(x => x.nivel === 'alto').map(x => x.aluno_id)).size : 0;
+    const pedidosFam = can('alunos.editar') ? (await Promise.all(['solicitacoes_cadastro', 'solicitacoes_justificativa'].map(c => tentar(() => ICM.store.list(c, x => x.status === 'pendente'), [])))).flat().length : 0;
     d.atencao = [
+      { n: pedidosFam, t: 'pedidos das famílias para aceitar', ic: 'users', href: '#/pedidos-familia', nivel: 'danger' },
       { n: r.semRegistro || 0, t: 'aulas sem chamada', ic: 'clipboard', href: '#/rotina', nivel: 'warn' },
       { n: d.evasao || 0, t: 'alunos em risco de evasão', ic: 'userX', href: '#/relatorios?r=evasao', nivel: 'danger' },
       { n: (r.faltas || []).length, t: 'alunos com faltas', ic: 'alert', href: '#/relatorios?r=assiduidade', nivel: 'danger' },

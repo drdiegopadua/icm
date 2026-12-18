@@ -277,6 +277,8 @@
       // Com banco: a função pública confere o código e devolve só os dados do próprio aluno(a)
       if (S().modo === 'supabase') {
         const snap = await S().rpc('portal_dados', { p_matricula: String(matricula || '').trim(), p_codigo: String(codigo || '').trim() });
+        // Justificativas em análise (some da lista de faltas a justificar)
+        try { const r = await S().rpc('app_pedidos', { p_matricula: String(matricula || '').trim(), p_codigo: String(codigo || '').trim() }); snap.solicitacoes_justificativa = ((r && r.itens) || []).filter(x => x.tipo === 'justificativa').map(x => ({ ...x, aluno_id: snap.aluno_id })); } catch (e) { /* banco sem a v37 */ }
         sessionStorage.setItem(FKEY, JSON.stringify({ aluno_id: snap.aluno_id, exp: Date.now() + 30 * 60000, snap, cred: { m: String(matricula || '').trim(), c: String(codigo || '').trim() } }));
         S().usarSnapshot(snap); return snap.alunos[0];
       }
@@ -299,14 +301,16 @@
       if (motivo.length < 5) throw new Error('Escreva o motivo da falta (mínimo 5 caracteres).');
       if (S().modo === 'supabase') {
         if (!s.cred) throw new Error('Sessão expirada. Entre novamente.');
-        await S().rpc('portal_justificar', { p_matricula: s.cred.m, p_codigo: s.cred.c, p_aula_id: aulaId, p_texto: motivo });
-        const aula = (s.snap.aulas || []).find(x => x.id === aulaId); if (aula && aula.presencas) aula.presencas[s.aluno_id] = 'J';
+        const r = await S().rpc('portal_justificar', { p_matricula: s.cred.m, p_codigo: s.cred.c, p_aula_id: aulaId, p_texto: motivo });
+        if (r && r.erro) throw new Error(r.erro);
+        (s.snap.solicitacoes_justificativa = s.snap.solicitacoes_justificativa || []).push({ id: 'just_' + aulaId, aluno_id: s.aluno_id, aula_id: aulaId, motivo, status: 'pendente' });
         sessionStorage.setItem(FKEY, JSON.stringify(s)); S().usarSnapshot(s.snap);
         return true;
       }
       const aula = await S().get('aulas', aulaId);
       if (!aula || !aula.presencas || aula.presencas[s.aluno_id] !== 'F') throw new Error('Esta falta não está disponível para justificativa.');
-      await S().update('aulas', aulaId, { presencas: { ...aula.presencas, [s.aluno_id]: 'J' }, justificativas: { ...(aula.justificativas || {}), [s.aluno_id]: 'Justificada pela família: ' + motivo } });
+      if ((await S().list('solicitacoes_justificativa', x => x.aluno_id === s.aluno_id && x.aula_id === aulaId && x.status === 'pendente')).length) throw new Error('Esta justificativa já foi enviada e está em análise.');
+      await S().insert('solicitacoes_justificativa', { aluno_id: s.aluno_id, aula_id: aulaId, turma_id: aula.turma_id, data: aula.data, motivo, status: 'pendente' });
       return true;
     },
     async gerarCodigo(alunoId) {
@@ -334,8 +338,9 @@
       const seguidas = [];
       minhas.forEach(t => { const n = sequenciaFaltas(aulas.filter(x => x.turma_id === t.id), a.id); if (n >= 2) seguidas.push({ turma: t.nome, n, nivel: n >= 3 ? 'danger' : 'warn' }); });
       const limite = u().addDays(hoje, -30);
+      const emAnalise = new Set((await S().list('solicitacoes_justificativa', x => x.aluno_id === a.id && x.status === 'pendente')).map(x => x.aula_id));
       const faltasJustificar = aulas.filter(x => x.status === 'realizada' && x.data >= limite && x.data <= hoje && x.presencas && x.presencas[a.id] === 'F')
-        .sort((x, y) => y.data.localeCompare(x.data)).map(x => ({ id: x.id, data: x.data, inicio: x.inicio, turma: (minhas.find(t => t.id === x.turma_id) || {}).nome || '' }));
+        .sort((x, y) => y.data.localeCompare(x.data)).map(x => ({ id: x.id, data: x.data, inicio: x.inicio, emAnalise: emAnalise.has(x.id), turma: (minhas.find(t => t.id === x.turma_id) || {}).nome || '' }));
       const agenda = [];
       aulas.filter(x => x.data >= hoje && x.data <= u().addDays(hoje, 21) && x.status !== 'cancelada').forEach(x => { const t = minhas.find(y => y.id === x.turma_id); agenda.push({ data: x.data, hora: `${x.inicio}–${x.fim}`, titulo: t.nome, tipo: 'Aula', local: t.local }); });
       (await S().list('eventos', e => e.data >= hoje && (e.alunos || []).includes(a.id))).forEach(e => agenda.push({ data: e.data, hora: e.horario, titulo: e.titulo, tipo: ICM.C.TIPOS_EVENTO[e.tipo].nome, local: e.local }));

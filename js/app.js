@@ -161,7 +161,7 @@
   const paginaProfOk = page => PROF_PAGINAS.has(page) || (routes.find(r => r.page === page && r.perm && ICM.auth.can(r.perm)))
     || Object.entries(PERM_PAGINAS).some(([p, ps]) => ps.includes(page) && ICM.auth.can(p));
   // Telas que somem quando a pessoa não tem nenhuma destas permissões (ex.: bloqueadas só para ela)
-  const PAGINA_REQ = { compras: ['compras.solicitar', 'compras.cotar', 'compras.aprovar'], avisos: ['avisos.enviar'], avisosPush: ['avisos.modelos'], ouvidoriaAdmin: ['avisos.modelos'], autorizacoesAdmin: ['avisos.modelos'], pedidosFamilia: ['avisos.modelos'],
+  const PAGINA_REQ = { compras: ['compras.solicitar', 'compras.cotar', 'compras.aprovar'], avisos: ['avisos.enviar'], avisosPush: ['avisos.modelos'], ouvidoriaAdmin: ['avisos.modelos'], autorizacoesAdmin: ['avisos.modelos'], pedidosFamilia: ['alunos.editar'],
     estoque: ['estoque.ver'], espera: ['espera.gerir'], agenda: ['agenda.reservar', 'agenda.gerir'],
     alunoForm: ['alunos.editar'], certificados: ['certificados.emitir'] };
   const reqOk = page => !PAGINA_REQ[page] || PAGINA_REQ[page].some(p => ICM.auth.can(p));

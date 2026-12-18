@@ -311,6 +311,9 @@ const DB = (() => {
     async resumoMes(aluno, mes) {
       return DB.servicoFamilia(aluno, "app_resumo_mes", { p_mes: mes });
     },
+    async pedidos(aluno) {
+      return DB.servicoFamilia(aluno, "app_pedidos");
+    },
     async avisosAusencia(aluno) {
       return DB.servicoFamilia(aluno, "app_avisos_ausencia");
     },
@@ -349,7 +352,7 @@ const DB = (() => {
       return Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => ["sb:" + d.path, d.signedUrl]));
     },
     async patrimonioFoto(p) { const { data, error } = await sb.rpc("app_patrimonio_foto", { p }); return error ? { erro: "Não foi possível enviar a foto." } : data; },
-    // A família escolhe ou troca o ponto de embarque da van (o banco confere matrícula e código)
+    // A família pede a troca do ponto da van; só muda depois do aceite no ICM
     async atualizarPontoVan(aluno, ponto) {
       return DB.servicoFamilia(aluno, "app_atualizar_ponto_van", { p_ponto: ponto });
     },
@@ -368,12 +371,13 @@ const DB = (() => {
       if (error || !data || data.erro) return null;
       return data;
     },
-    // A família justifica uma falta (o banco confere matrícula e código)
+    // A família envia a justificativa; a falta só muda depois do aceite no ICM
     async justificarFalta(aluno, aulaId, texto) {
       const cred = credenciais().find((c) => aluno && c.m === String(aluno.matricula || "").toUpperCase());
       if (!sb || !cred) throw new Error("Entre novamente para justificar.");
       const { data, error } = await sb.rpc("portal_justificar", { p_matricula: cred.m, p_codigo: cred.c, p_aula_id: aulaId, p_texto: texto });
       if (error) throw new Error(String(error.message).replace(/^.*?:\s*/, ""));
+      if (data?.erro) throw new Error(data.erro);
       return data;
     },
     assinarVan(callback, aluno) {

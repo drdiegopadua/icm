@@ -86,19 +86,19 @@
     : `<div class="card mb-4 portal-alert warn"><b>${I('alert', 16)} ${s.n} faltas seguidas em ${esc(s.turma)}</b><div class="small">Entre em contato com a coordenação para combinarmos como ajudar.</div></div>`).join('');
 
   // Faltas que a família pode justificar (as que a chamada não justificou)
-  const cardJustificar = d => (d.faltasJustificar || []).length ? `<div class="card"><div class="section-title">${I('edit', 18)} Justificar faltas</div><div class="small muted mb-4">Faltas dos últimos 30 dias sem justificativa registrada na chamada. Informe o motivo para justificar.</div>${d.faltasJustificar.map(f => `<div class="list-item"><div class="grow"><b>${esc(fmtDate(f.data))}</b><div class="xs muted">${esc(f.turma)}${f.inicio ? ' · ' + esc(f.inicio) : ''}</div></div><button class="btn btn-sm" data-just="${esc(f.id)}">Justificar</button></div>`).join('')}</div>` : '';
+  const cardJustificar = d => (d.faltasJustificar || []).length ? `<div class="card"><div class="section-title">${I('edit', 18)} Justificar faltas</div><div class="small muted mb-4">Faltas dos últimos 30 dias sem justificativa registrada na chamada. Informe o motivo; a secretaria confere e responde.</div>${d.faltasJustificar.map(f => `<div class="list-item"><div class="grow"><b>${esc(fmtDate(f.data))}</b><div class="xs muted">${esc(f.turma)}${f.inicio ? ' · ' + esc(f.inicio) : ''}</div></div>${f.emAnalise ? '<span class="badge warn">Em análise</span>' : `<button class="btn btn-sm" data-just="${esc(f.id)}">Justificar</button>`}</div>`).join('')}</div>` : '';
 
   function bindJustificar(root, d) {
     root.querySelectorAll('[data-just]').forEach(b => b.addEventListener('click', () => {
       const m = ui().modal({
         title: 'Justificar falta', size: 'sm',
-        body: `<p class="small muted mb-4">Conte o motivo da falta. A coordenação verá a justificativa.</p><textarea class="input" data-motivo rows="3" placeholder="Ex.: consulta médica, viagem com a família…"></textarea>`,
+        body: `<p class="small muted mb-4">Conte o motivo da falta. A secretaria confere antes de a falta contar como justificada.</p><textarea class="input" data-motivo rows="3" placeholder="Ex.: consulta médica, viagem com a família…"></textarea>`,
         foot: '<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-enviar-just>Enviar justificativa</button>'
       });
       m.$('[data-enviar-just]').addEventListener('click', async () => {
         const texto = m.$('[data-motivo]').value.trim();
         if (texto.length < 5) { ui().toast('Escreva o motivo (mínimo 5 caracteres).', 'warn'); return; }
-        try { await ICM.api.portal.justificar(b.dataset.just, texto); m.close(); ui().toast('Falta justificada. Obrigado!', 'ok'); painel(root); }
+        try { await ICM.api.portal.justificar(b.dataset.just, texto); m.close(); ui().toast('Justificativa enviada. A secretaria vai conferir.', 'ok'); painel(root); }
         catch (e) { ui().toast(e.message, 'danger'); }
       });
     }));

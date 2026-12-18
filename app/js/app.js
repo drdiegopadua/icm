@@ -301,9 +301,11 @@ function telaInicio() {
   }).catch(() => { const box = $("#home-news"); if (box) box.innerHTML = `<p class="muted small">Não foi possível carregar as notícias agora.</p>`; });
 
   if (USUARIO && aluno) {
-    DB.faltas(aluno).then((f) => {
+    Promise.all([DB.faltas(aluno), DB.pedidos(aluno).catch(() => null)]).then(([f, ped]) => {
       const box = $("#home-faltas");
       if (!box || !f) return;
+      const analise = new Set((ped?.itens || []).filter((p) => p.tipo === "justificativa" && p.status === "pendente").map((p) => p.aula_id));
+      (f.faltas || []).forEach((x) => { x.emAnalise = analise.has(x.id); });
       box.innerHTML = faltasHtml(f, aluno);
       box.querySelectorAll("[data-just]").forEach((b) => b.addEventListener("click", () => {
         const form = box.querySelector(`[data-form="${b.dataset.just}"]`); form.hidden = !form.hidden;
@@ -313,7 +315,7 @@ function telaInicio() {
         const texto = box.querySelector(`[data-motivo="${id}"]`).value.trim();
         if (texto.length < 5) { toast("Escreva o motivo (mínimo 5 caracteres)."); return; }
         b.disabled = true;
-        try { await DB.justificarFalta(aluno, id, texto); toast("Falta justificada. Obrigado!"); render(); }
+        try { const r = await DB.justificarFalta(aluno, id, texto); toast(r?.pendente ? "Justificativa enviada. A secretaria vai conferir." : "Falta justificada. Obrigado!"); render(); }
         catch (err) { toast(err.message); b.disabled = false; }
       }));
     }).catch(() => {});
@@ -326,13 +328,13 @@ function faltasHtml(f, aluno) {
     ? `<div class="alerta-falta danger">${icon("info")}<div><b>Atenção: ${s.n} faltas seguidas em ${esc(s.turma)}</b><p>${esc(primeiro)} está em <b>risco de perder a vaga</b>. Procure a coordenação do Instituto para conversar.</p></div></div>`
     : `<div class="alerta-falta warn">${icon("info")}<div><b>${s.n} faltas seguidas em ${esc(s.turma)}</b><p>Entre em contato com a coordenação para combinarmos como ajudar.</p></div></div>`).join("");
   const faltas = (f.faltas || []).length ? `<div class="card"><div class="section-head"><h2>Justificar faltas</h2></div>
-    <p class="small muted">Faltas dos últimos 30 dias que não foram justificadas na chamada. Informe o motivo para justificar.</p>
+    <p class="small muted">Faltas dos últimos 30 dias que não foram justificadas na chamada. Informe o motivo; a secretaria confere e responde.</p>
     ${f.faltas.map((x) => `<div class="falta-item"><div class="grow"><b>${esc(fmtData(x.data))}</b> <span class="small muted">${esc(x.turma)}${x.inicio ? " · " + esc(x.inicio) : ""}</span></div>
-      <button class="btn" data-just="${esc(x.id)}">Justificar</button>
+      ${x.emAnalise ? `<span class="chip warn">Em análise</span></div>` : `<button class="btn" data-just="${esc(x.id)}">Justificar</button>
       <form class="falta-form" data-form="${esc(x.id)}" hidden>
         <textarea data-motivo="${esc(x.id)}" rows="2" placeholder="Ex.: consulta médica, viagem com a família…"></textarea>
         <button class="btn gold" data-enviar-just="${esc(x.id)}" type="button">Enviar justificativa</button>
-      </form></div>`).join("")}</div>` : "";
+      </form></div>`}`).join("")}</div>` : "";
   return alertas + faltas;
 }
 
@@ -465,8 +467,8 @@ async function desenharAvisosAula(aluno, d, aulas) {
 const FAQ = [
   { p: "Como vejo as minhas aulas?", r: "Em Aulas, escolha o dia da semana. A grade semanal mostra os horários de todas as turmas do aluno." },
   { p: "Como aviso que não vou à aula?", r: "Em Aulas, no dia da aula, escolha o motivo e toque em Avisar a escola. Vale para os próximos 14 dias, até o começo da aula." },
-  { p: "Como justifico uma falta?", r: "Em Aulas, toque na falta que deseja justificar, escreva o motivo e envie." },
-  { p: "Como troco o ponto da van?", r: "No Perfil, em Trocar ponto de embarque, escolha o novo ponto e toque em Salvar." },
+  { p: "Como justifico uma falta?", r: "Em Aulas, toque na falta que deseja justificar, escreva o motivo e envie. A secretaria confere e responde; acompanhe em Perfil, Meus pedidos." },
+  { p: "Como troco o ponto da van?", r: "No Perfil, em Trocar ponto de embarque, escolha o novo ponto e envie. A troca vale depois que a secretaria aceitar." },
   { p: "Como acompanho a van?", r: "Em Van, o trajeto aparece no mapa. Com os avisos no celular ativados, você recebe um aviso quando a van se aproxima do seu ponto." },
   { p: "Como atualizo telefone ou endereço?", r: "No Perfil, em Atualizar cadastro. A secretaria confere e atualiza o cadastro." },
   { p: "Como peço a declaração de matrícula?", r: "No Perfil, em Serviços da família, toque em Declaração de matrícula." },
@@ -1130,8 +1132,9 @@ function telaPerfil() {
           ${a.usaVan ? `<details class="ponto-troca" style="margin-top:12px"><summary class="small"><b>Trocar ponto de embarque</b></summary>
             <form data-ponto="${esc(a.id)}" style="margin-top:10px"><div class="field"><label for="pt-${esc(a.id)}">Ponto de embarque</label>
             <select id="pt-${esc(a.id)}"><option value="" disabled ${ROTAS_VAN[ROTA_PADRAO].paradas.some((p) => p.nome === a.pontoVan) ? "" : "selected"}>Escolha seu ponto</option>${ROTAS_VAN[ROTA_PADRAO].paradas.filter((p) => !p.nome.startsWith("Sede") && !p.nome.startsWith("Instituto")).map((p) => `<option ${a.pontoVan === p.nome ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></div>
-            <button class="btn gold block" type="submit">Salvar ponto</button></form></details>` : ""}
+            <button class="btn gold block" type="submit">Pedir a troca</button><p class="small muted" style="margin:8px 0 0">O ponto só muda depois que a secretaria aceitar.</p></form></details>` : ""}
         </div>
+        <div data-pedidos="${i}"></div>
         <div class="conq" data-conq="${i}"></div>
         <div class="pesq" data-pesq="${i}"></div>`).join("") : `<p class="muted small">Nenhum aluno cadastrado.</p>`}
       <a class="btn gold block" href="#/matricula">${icon("pen")} Nova matrícula</a>
@@ -1206,6 +1209,7 @@ function telaPerfil() {
     btn.disabled = false;
     if (!res || res.erro) { msg.textContent = res?.erro || "Não foi possível enviar agora."; return; }
     form.reset(); msg.textContent = "Pedido enviado. A secretaria vai confirmar.";
+    const al = alunoAtual(); carregarPedidos(al, view.querySelector(`[data-pedidos="${ALUNOS.indexOf(al)}"]`));
   });
   view.querySelectorAll("[data-letra]").forEach((b) => b.addEventListener("click", () => {
     localStorage.setItem("icm.letra", b.dataset.letra);
@@ -1213,6 +1217,7 @@ function telaPerfil() {
     telaPerfil();
   }));
   ALUNOS.forEach((aluno, i) => {
+    carregarPedidos(aluno, view.querySelector(`[data-pedidos="${i}"]`));
     const conq = view.querySelector(`[data-conq="${i}"]`);
     if (conq) carregarConquistas(aluno, conq);
     const pesq = view.querySelector(`[data-pesq="${i}"]`);
@@ -1227,8 +1232,8 @@ function telaPerfil() {
     const r = await DB.atualizarPontoVan(aluno, ponto);
     btn.disabled = false;
     if (!r || r.erro) return toast(r?.erro || "Não foi possível salvar o ponto.");
-    aluno.pontoVan = ponto;
-    toast("Ponto de embarque atualizado");
+    if (r.pendente) toast("Pedido enviado. O ponto muda quando a secretaria aceitar.");
+    else { aluno.pontoVan = ponto; toast("Ponto de embarque atualizado"); }
     telaPerfil();
   }));
   view.querySelector("[data-sair]").addEventListener("click", async (e) => {
@@ -1236,6 +1241,20 @@ function telaPerfil() {
     await DB.sair(); await carregarSessao(); atualizarPontoSino(true);
     toast("Você saiu da sua conta."); location.hash = "#/inicio";
   });
+}
+
+/* ----- Meus pedidos: o que a família pediu e a resposta da secretaria ----- */
+const CAMPOS_PEDIDO = { "van.ponto": "Ponto da van", "responsavel.telefone": "Telefone", "endereco.cep": "CEP", "endereco.logradouro": "Rua", "endereco.numero": "Número", "endereco.bairro": "Bairro", "escolaridade.escola": "Escola" };
+async function carregarPedidos(aluno, box) {
+  if (!box) return;
+  const r = await DB.pedidos(aluno).catch(() => null);
+  if (!box.isConnected || !r || r.erro || !(r.itens || []).length) return;
+  const st = { pendente: ["Em análise", "warn"], aplicada: ["Aceito", "ok"], recusada: ["Recusado", ""] };
+  box.innerHTML = `<div class="card mb-14"><span class="eyebrow">Meus pedidos</span>${r.itens.slice(0, 8).map((p) => {
+    const [txt, cls] = st[p.status] || [p.status, ""];
+    const oque = p.tipo === "justificativa" ? `Justificar a falta de ${fmtData(p.data)}` : Object.entries(p.campos || {}).map(([k, v]) => `${CAMPOS_PEDIDO[k] || k}: ${v}`).join(" · ");
+    return `<div class="resumo-turma"><div class="grow"><b class="small">${esc(oque)}</b><div class="xs muted">Enviado em ${esc(fmtData(String(p.criado_em).slice(0, 10)))}${p.motivo_recusa ? ` · ${esc(p.motivo_recusa)}` : ""}</div></div><span class="chip ${cls}">${esc(txt)}</span></div>`;
+  }).join("")}</div>`;
 }
 
 /* ----- Tamanho da letra (guardado neste aparelho) ----- */

@@ -4,7 +4,7 @@
   const { esc, fmtDate } = ICM.util;
   const ui = () => ICM.ui;
   const STATUS = { recebida: 'Recebida', em_analise: 'Em análise', respondida: 'Respondida', encerrada: 'Encerrada' };
-  const agora = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const agora = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); };   // hora local
 
   /* ----- Ouvidoria: a equipe lê, muda o andamento e responde ----- */
   ICM.pages.ouvidoriaAdmin = async function (el) {
@@ -87,61 +87,94 @@
     });
     desenhar();
   };
-  /* ----- Pedidos das famílias: mudança de cadastro (a secretaria aprova) e avisos de ausência ----- */
-  const CAMPOS_CADASTRO = { 'responsavel.telefone': 'Telefone do responsável', 'endereco.cep': 'CEP', 'endereco.logradouro': 'Logradouro', 'endereco.numero': 'Número', 'endereco.bairro': 'Bairro', 'escolaridade.escola': 'Escola' };
+  /* ----- Pedidos das famílias: nada muda no banco sem o aceite da equipe ----- */
+  const CAMPOS_CADASTRO = { 'van.ponto': 'Ponto da van', 'responsavel.telefone': 'Telefone do responsável', 'endereco.cep': 'CEP', 'endereco.logradouro': 'Logradouro', 'endereco.numero': 'Número', 'endereco.bairro': 'Bairro', 'escolaridade.escola': 'Escola' };
   ICM.pages.pedidosFamilia = async function (el) {
     ICM.app.setCrumbs([['Início', '#/'], ['Pedidos das famílias']]);
     el.innerHTML = `<div class="page">
       <div class="page-head"><div><h1 class="page-title">Pedidos das famílias</h1>
-        <div class="page-sub">Mudanças de cadastro pedidas pelo App e avisos de ausência para as próximas aulas.</div></div></div>
-      <div class="card mb-4"><h3>Mudanças de cadastro</h3><div data-pedidos><div class="xs muted">Carregando…</div></div></div>
-      <div class="card"><h3>Avisos de ausência</h3><div data-avisos><div class="xs muted">Carregando…</div></div></div></div>`;
+        <div class="page-sub">O que a família pede pelo App só muda no sistema depois do seu aceite.</div></div></div>
+      <div class="card mb-4"><h3>Aguardando aceite <span data-n></span></h3><div data-pedidos><div class="xs muted">Carregando…</div></div></div>
+      <div class="card mb-4"><h3>Avisos de ausência</h3><div class="xs muted">Só informativo: não muda a chamada.</div><div data-avisos><div class="xs muted">Carregando…</div></div></div>
+      <div class="card"><h3>Últimos respondidos</h3><div data-hist></div></div></div>`;
     const pedidosBox = el.querySelector('[data-pedidos]'), avisosBox = el.querySelector('[data-avisos]');
+    const linha = 'padding:10px 0;border-bottom:1px solid var(--line,#2a2f38)';
+    const quem = () => (ICM.auth.user() || {}).nome || '';
 
     const carregar = async () => {
-      const [pedidos, alunos, turmas, avisos] = await Promise.all([
-        ICM.store.list('solicitacoes_cadastro'), ICM.store.list('alunos'), ICM.store.list('turmas'), ICM.store.list('avisos_ausencia')]);
-      const nomeAluno = id => (alunos.find(a => a.id === id) || {}).nome || '—';
+      const [cadastro, justs, alunos, turmas, avisos] = await Promise.all([
+        ICM.store.list('solicitacoes_cadastro'), ICM.store.list('solicitacoes_justificativa').catch(() => []),
+        ICM.store.list('alunos'), ICM.store.list('turmas'), ICM.store.list('avisos_ausencia')]);
+      const aluno = id => alunos.find(a => a.id === id);
+      const nomeAluno = id => (aluno(id) || {}).nome || '—';
       const nomeTurma = id => (turmas.find(t => t.id === id) || {}).nome || '—';
+      const atual = (p, k) => { const [g, c] = k.split('.'); return ((aluno(p.aluno_id) || {})[g] || {})[c] || ''; };
+      const todos = [...cadastro.map(p => ({ ...p, _just: false })), ...justs.map(p => ({ ...p, _just: true }))];
+      const tipo = p => p._just ? 'Justificativa de falta' : (p.campos || {})['van.ponto'] ? 'Ponto da van' : 'Cadastro';
+      const detalhe = p => p._just
+        ? `<li>Falta de ${esc(ICM.util.fmtDate(p.data))} em <b>${esc(nomeTurma(p.turma_id))}</b></li><li>Motivo: <b>${esc(p.motivo)}</b></li>`
+        : Object.entries(p.campos || {}).map(([k, v]) => `<li>${esc(CAMPOS_CADASTRO[k] || k)}: ${p.status === 'pendente' ? `<span class="muted">${esc(atual(p, k) || 'vazio')}</span> → ` : ''}<b>${esc(v)}</b></li>`).join('');
 
-      const pendentes = pedidos.filter(p => p.status === 'pendente').sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)));
+      const pendentes = todos.filter(p => p.status === 'pendente').sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)));
+      el.querySelector('[data-n]').innerHTML = pendentes.length ? `<span class="badge warn">${pendentes.length}</span>` : '';
       pedidosBox.innerHTML = !pendentes.length ? `<div class="xs muted">Nenhum pedido pendente.</div>` : pendentes.map(p => `
-        <div style="padding:10px 0;border-bottom:1px solid var(--line,#2a2f38)">
-          <div class="row between wrap"><b>${esc(nomeAluno(p.aluno_id))}</b><span class="xs muted">${esc(p.criado_em || '')}</span></div>
-          <ul class="xs" style="margin:6px 0 10px 18px">${Object.entries(p.campos || {}).map(([k, v]) => `<li>${esc(CAMPOS_CADASTRO[k] || k)}: <b>${esc(v)}</b></li>`).join('')}</ul>
-          <div class="row wrap" style="gap:8px"><button class="btn btn-primary btn-sm" data-aplicar="${esc(p.id)}">Aplicar no cadastro</button><button class="btn btn-sm" data-recusar="${esc(p.id)}">Recusar</button></div>
+        <div style="${linha}">
+          <div class="row between wrap"><div><b>${esc(nomeAluno(p.aluno_id))}</b> <span class="badge neutral">${tipo(p)}</span></div><span class="xs muted">${esc(String(p.criado_em || '').slice(0, 16).replace('T', ' '))}</span></div>
+          <ul class="small" style="margin:6px 0 10px 18px">${detalhe(p)}</ul>
+          <div class="row wrap" style="gap:8px"><button class="btn btn-primary btn-sm" data-aceitar="${esc(p.id)}">Aceitar</button><button class="btn btn-sm" data-recusar="${esc(p.id)}">Recusar</button></div>
         </div>`).join('');
 
-      pedidosBox.querySelectorAll('[data-aplicar]').forEach(b => b.addEventListener('click', async () => {
-        const p = pendentes.find(x => x.id === b.dataset.aplicar);
-        const aluno = alunos.find(a => a.id === p.aluno_id);
-        if (!aluno) return ICM.ui.toast('Aluno não encontrado.', 'error');
-        const ok = await ICM.ui.confirm({ title: 'Aplicar a mudança no cadastro?', text: `Os dados de ${nomeAluno(p.aluno_id)} serão atualizados com o que a família pediu.`, ok: 'Aplicar' });
-        if (!ok) return;
-        const patch = {};
-        for (const [k, v] of Object.entries(p.campos || {})) {
-          const [grupo, campo] = k.split('.');
-          patch[grupo] = { ...(patch[grupo] || aluno[grupo] || {}), [campo]: v };
+      const resolver = async (p, aceitar, motivo = '') => {
+        const fim = { status: aceitar ? 'aplicada' : 'recusada', resolvido_em: agora(), resolvido_por: quem(), motivo_recusa: motivo };
+        if (p._just) {
+          if (ICM.store.modo === 'supabase') return ICM.store.rpc('resolver_justificativa', { p_id: p.id, p_aceitar: aceitar, p_motivo: motivo });
+          if (aceitar) {
+            const a = await ICM.store.get('aulas', p.aula_id);
+            if (!a || (a.presencas || {})[p.aluno_id] !== 'F') throw new Error('Não há mais falta para justificar nesta aula. Recuse o pedido.');
+            await ICM.store.update('aulas', a.id, { presencas: { ...a.presencas, [p.aluno_id]: 'J' }, justificativas: { ...(a.justificativas || {}), [p.aluno_id]: 'Justificada pela família: ' + p.motivo } });
+          }
+          return ICM.store.update('solicitacoes_justificativa', p.id, fim);
         }
-        await ICM.store.update('alunos', aluno.id, patch);
-        await ICM.store.update('solicitacoes_cadastro', p.id, { status: 'aplicada', resolvido_em: agora() });
-        ICM.ui.toast('Cadastro atualizado.', 'ok');
-        carregar();
+        if (aceitar) {
+          const al = aluno(p.aluno_id); if (!al) throw new Error('Aluno não encontrado.');
+          const patch = {};
+          for (const [k, v] of Object.entries(p.campos || {})) {
+            const [grupo, campo] = k.split('.');
+            patch[grupo] = { ...(patch[grupo] || al[grupo] || {}), [campo]: v };
+          }
+          await ICM.store.update('alunos', al.id, patch);
+        }
+        return ICM.store.update('solicitacoes_cadastro', p.id, fim);
+      };
+      const executar = async (p, aceitar, motivo) => {
+        try { await resolver(p, aceitar, motivo); ui().toast(aceitar ? 'Pedido aceito e aplicado.' : 'Pedido recusado.', 'ok'); }
+        catch (e) { ui().toast(e.message, 'danger'); }
+        await carregar();
+      };
+      pedidosBox.querySelectorAll('[data-aceitar]').forEach(b => b.addEventListener('click', async () => {
+        const p = pendentes.find(x => x.id === b.dataset.aceitar);
+        const ok = await ui().confirm({ title: 'Aceitar o pedido?', text: p._just ? `A falta de ${nomeAluno(p.aluno_id)} passará a contar como justificada.` : `O cadastro de ${nomeAluno(p.aluno_id)} será atualizado com o que a família pediu.`, ok: 'Aceitar' });
+        if (ok) await executar(p, true);
       }));
-      pedidosBox.querySelectorAll('[data-recusar]').forEach(b => b.addEventListener('click', async () => {
-        const ok = await ICM.ui.confirm({ title: 'Recusar este pedido?', text: 'A família verá que o pedido não foi aceito. O cadastro não muda.', ok: 'Recusar', danger: true });
-        if (!ok) return;
-        await ICM.store.update('solicitacoes_cadastro', b.dataset.recusar, { status: 'recusada', resolvido_em: agora() });
-        carregar();
+      pedidosBox.querySelectorAll('[data-recusar]').forEach(b => b.addEventListener('click', () => {
+        const p = pendentes.find(x => x.id === b.dataset.recusar);
+        const m = ui().modal({ title: 'Recusar o pedido?', size: 'sm',
+          body: `<p class="small muted mb-4">Nada muda no sistema. A família vê no App que o pedido foi recusado.</p><label class="field"><span>Motivo para a família (opcional)</span><textarea class="input" rows="3" maxlength="200" data-motivo></textarea></label>`,
+          foot: '<button class="btn" data-close>Cancelar</button><button class="btn btn-danger solid" data-ok>Recusar</button>' });
+        m.$('[data-ok]').addEventListener('click', async () => { const t = m.$('[data-motivo]').value.trim(); m.close(); await executar(p, false, t); });
       }));
 
       const hojeIso = ICM.util.today();
       const proximos = avisos.filter(a => String(a.data) >= hojeIso).sort((a, b) => String(a.data).localeCompare(String(b.data)));
-      avisosBox.innerHTML = !proximos.length ? `<div class="xs muted">Nenhum aviso de ausência para os próximos dias.</div>` : proximos.map(a => `
-        <div style="padding:8px 0;border-bottom:1px solid var(--line,#2a2f38)">
-          <b>${esc(nomeAluno(a.aluno_id))}</b> não vai à <b>${esc(nomeTurma(a.turma_id))}</b>
-          <div class="xs muted">${esc(ICM.util.fmtDate(a.data))}${a.motivo ? ' · ' + esc(a.motivo) : ''}</div>
-        </div>`).join('');
+      avisosBox.innerHTML = !proximos.length ? `<div class="xs muted mt-2">Nenhum aviso para os próximos dias.</div>` : proximos.map(a => `
+        <div style="${linha}"><b>${esc(nomeAluno(a.aluno_id))}</b> não vai à <b>${esc(nomeTurma(a.turma_id))}</b>
+          <div class="xs muted">${esc(ICM.util.fmtDate(a.data))}${a.motivo ? ' · ' + esc(a.motivo) : ''}</div></div>`).join('');
+
+      const feitos = todos.filter(p => p.status !== 'pendente').sort((a, b) => String(b.resolvido_em).localeCompare(String(a.resolvido_em))).slice(0, 20);
+      el.querySelector('[data-hist]').innerHTML = !feitos.length ? `<div class="xs muted">Nenhum pedido respondido ainda.</div>` : feitos.map(p => `
+        <div style="${linha}"><div class="row between wrap"><div><b>${esc(nomeAluno(p.aluno_id))}</b> · ${tipo(p)}</div>${p.status === 'aplicada' ? ui().badge('Aceito', 'ok') : ui().badge('Recusado', 'neutral')}</div>
+          <ul class="xs" style="margin:4px 0 4px 18px">${detalhe(p)}</ul>
+          <div class="xs muted">${esc(p.resolvido_em || '')}${p.resolvido_por ? ' · ' + esc(p.resolvido_por) : ''}${p.motivo_recusa ? ' · ' + esc(p.motivo_recusa) : ''}</div></div>`).join('');
     };
     await carregar();
   };

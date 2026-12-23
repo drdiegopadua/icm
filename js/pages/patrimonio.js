@@ -258,10 +258,14 @@
         <td class="small">${e.data_devolucao ? esc(fmtDate(e.data_devolucao)) : `prev. ${esc(fmtDate(e.previsao_devolucao))}`}</td>
         <td>${empStatus(e)}${e.termo_arquivo ? `<div class="xs" style="color:var(--ok)">${I('check', 12)} Termo assinado anexado</div>` : e.termo_assinado ? '' : `<div class="xs" style="color:var(--danger)">Termo não assinado</div>`}</td>
         <td style="text-align:right;white-space:nowrap">
-          <button class="btn btn-sm btn-ghost" data-termo="${esc(e.id)}" title="Termo de empréstimo">${I('fileText', 15)} Termo</button>
-          ${pode ? (e.termo_arquivo ? `<button class="btn btn-sm btn-ghost" data-ver-termo="${esc(e.id)}" title="Abrir o termo assinado">${I('eye', 15)} Ver assinado</button><button class="btn btn-sm btn-ghost" data-anx-termo="${esc(e.id)}" title="Trocar o arquivo do termo assinado">${I('upload', 15)} Trocar</button>` : `<button class="btn btn-sm btn-ghost" data-anx-termo="${esc(e.id)}" title="Anexar a foto ou o PDF do termo impresso e assinado">${I('upload', 15)} Anexar termo assinado</button>`) : ''}
+          ${e.status === 'ativo' && pode ? `<button class="btn btn-sm" data-dev="${esc(e.id)}">${I('upload', 15)} Devolver</button>` : ''}
           ${e.tipo_tomador === 'aluno' && e.status === 'ativo' && !e.termo_assinado && ICM.auth.can('assinaturas.solicitar') ? `<button class="btn btn-sm btn-wa" data-assemp="${esc(e.id)}" title="Enviar o termo para o responsável assinar pelo celular">${ICM.waIcon ? ICM.waIcon(15) : ''} Assinar</button>` : ''}
-          ${e.status !== 'ativo' ? `<button class="btn btn-sm btn-ghost" data-recibo="${esc(e.id)}" title="Termo de devolução">${I('clipboardCheck', 15)} Recebimento</button>` : pode ? `<button class="btn btn-sm" data-dev="${esc(e.id)}">${I('upload', 15)} Devolver</button>` : ''}
+          ${ui().maisAcoes([
+            `<button class="btn btn-sm btn-ghost" data-termo="${esc(e.id)}" role="menuitem">${I('fileText', 15)} Termo de empréstimo</button>`,
+            e.status !== 'ativo' && `<button class="btn btn-sm btn-ghost" data-recibo="${esc(e.id)}" role="menuitem">${I('clipboardCheck', 15)} Termo de devolução (recebimento)</button>`,
+            pode && e.termo_arquivo && `<button class="btn btn-sm btn-ghost" data-ver-termo="${esc(e.id)}" role="menuitem">${I('eye', 15)} Ver termo assinado</button>`,
+            pode && `<button class="btn btn-sm btn-ghost" data-anx-termo="${esc(e.id)}" role="menuitem">${I('upload', 15)} ${e.termo_arquivo ? 'Trocar termo assinado' : 'Anexar termo assinado'}</button>`
+          ], `Mais opções do empréstimo ${e.numero}`)}
         </td></tr>`).join('')}
     </tbody></table></div>`;
   }

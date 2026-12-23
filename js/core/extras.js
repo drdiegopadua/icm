@@ -15,9 +15,34 @@
     { label: 'Imprimir esta tela', icon: 'fileText', run: () => window.print(), termos: 'imprimir pdf' }
   ].filter(Boolean);
 
+  // Outras palavras que as pessoas usam para procurar cada tela
+  const SINONIMOS = {
+    '#/usuarios': 'senha login acesso permissao perfil conta usuario cargo bloquear',
+    '#/equipe': 'rh recursos humanos professor funcionario colaborador contrato salario ferias ponto',
+    '#/assinaturas-equipe': 'assinatura rubrica',
+    '#/dados': 'backup copia seguranca lgpd privacidade exportar restaurar',
+    '#/config': 'configuracao ajustes instituicao logo cnpj',
+    '#/auditoria': 'historico log quem fez alteracoes registro',
+    '#/patrimonio': 'bem bens instrumento emprestimo inventario tombo devolucao manutencao',
+    '#/estoque': 'material consumo almoxarifado',
+    '#/financeiro': 'dinheiro despesa receita pagamento conta caixa nota fiscal',
+    '#/pedidos-familia': 'aprovar aceitar solicitacao pedido ponto van justificativa falta cadastro',
+    '#/chamada': 'presenca falta frequencia',
+    '#/avisos': 'whatsapp mensagem comunicado',
+    '#/avisos-celular': 'push notificacao app',
+    '#/espera': 'fila vaga inscricao matricula app',
+    '#/turmas': 'aula horario apostila professor sala',
+    '#/relatorios': 'prestacao de contas pdf imprimir financiador mrosc',
+    '#/projetos': 'termo de fomento edital financiador',
+    '#/eventos': 'viagem apresentacao campeonato transporte van',
+    '#/agenda': 'sala espaco reserva',
+    '#/social': 'assistente social visita familia vulnerabilidade',
+    '#/certificados': 'diploma declaracao',
+    '#/documentos': 'estatuto ata cnd certidao'
+  };
   function paginas() {
     const nav = (ICM.app && ICM.app.navItens) ? ICM.app.navItens() : [];
-    return nav.flatMap(n => n.itens ? n.itens.map(x => ({ label: x.label, sub: x.desc || n.label, icon: x.icon, href: x.href, grupo: 'Ir para' })) : [{ label: n.label, icon: n.icon, href: n.href, grupo: 'Ir para' }]);
+    return nav.flatMap(n => n.itens ? n.itens.map(x => ({ label: x.label, sub: x.desc || n.label, icon: x.icon, href: x.href, termos: SINONIMOS[x.href] || '', grupo: 'Ir para' })) : [{ label: n.label, icon: n.icon, href: n.href, termos: SINONIMOS[n.href] || '', grupo: 'Ir para' }]);
   }
 
   let aberta = null;

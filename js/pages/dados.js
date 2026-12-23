@@ -25,6 +25,16 @@
             <label class="btn btn-ghost" style="color:var(--danger)">${I('refresh', 16)} Restaurar de um backup…<input type="file" accept="application/json,.json" data-rest hidden></label>
           </div>
           <div class="sens-lock mt-4">${I('lock', 16)} O backup contém dados pessoais e sensíveis de crianças. Guarde só em local protegido (Drive da instituição com acesso restrito) — nunca em pen drive ou e-mail pessoal.</div></div>
+        <div class="card span-all"><div class="section-title">${I('shield', 18)} Conferências de segurança</div>
+          <div class="grid grid-2">
+            <div class="col"><b>Testar um backup (sem restaurar)</b>
+              <div class="xs muted">Escolha um backup baixado aqui (.json) ou do Google Drive (.json.gz). O sistema abre o arquivo, conta os registros de cada assunto e compara com o que existe hoje. <b>Nada é alterado.</b> Faça isso uma vez por mês.</div>
+              <label class="btn" style="align-self:flex-start">${I('clipboardCheck', 16)} Escolher backup para testar…<input type="file" accept="application/json,.json,.gz,application/gzip" data-testar hidden></label></div>
+            <div class="col"><b>Conferir integridade dos dados</b>
+              <div class="xs muted">Procura registros que apontam para algo que não existe mais (matrícula sem aluno, empréstimo sem bem, chamada com aluno apagado) e números repetidos (matrícula, tombo). Só lê, não altera nada.</div>
+              <button class="btn" style="align-self:flex-start" data-integ>${I('search', 16)} Conferir agora</button></div>
+          </div>
+          <div data-conf-res class="mt-4"></div></div>
         <div class="card span-all"><div class="section-title">${I('folder', 18)} Baixar tudo de um período</div>
           <p class="small muted mb-4">Um arquivo .zip com tudo o que foi registrado entre as duas datas, separado em pastas: matrículas, fotos (aulas, eventos e alunos), aulas e frequência, termos e assinaturas, atas e reuniões, eventos, documentos, acompanhamento social, financeiro, equipe e registro de auditoria. Em cada pasta vão as planilhas (abrem no Excel), os arquivos anexados e uma ficha de cada ata, aluno ou evento.</p>
           <div class="row wrap" style="align-items:flex-end">
@@ -49,6 +59,31 @@
       </div></div>`;
 
     desenharEspaco(el.querySelector('[data-espaco]'));
+    const res = el.querySelector('[data-conf-res]');
+    el.querySelector('[data-testar]').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      res.innerHTML = `<div class="small muted">Abrindo ${esc(f.name)}…</div>`;
+      try {
+        const r = await ICM.api.backup.testar(f);
+        const dif = l => l.backup == null ? '<span class="badge danger">Fora do backup</span>' : l.agora > l.backup ? `<span class="xs muted">+${l.agora - l.backup} desde o backup</span>` : l.agora < l.backup ? `<span class="xs muted">${l.backup - l.agora} a menos hoje</span>` : '<span class="xs" style="color:var(--ok)">igual</span>';
+        res.innerHTML = `<div class="${r.problemas.length ? 'sens-lock' : 'card flat'} mb-4">${I(r.problemas.length ? 'alert' : 'check', 16)} <b>${r.problemas.length ? `Backup com ${r.problemas.length} ponto(s) de atenção` : 'Backup em ordem: dá para restaurar a partir dele.'}</b>
+            <div class="xs mt-2">${esc(f.name)} · gerado em ${esc(r.gerado_em ? new Date(r.gerado_em).toLocaleString('pt-BR') : '?')} · ${(r.tamanho / 1048576).toFixed(1)} MB · ${r.total} registros${r.temConfig ? ' · com configurações' : ' · <b>sem configurações</b>'}</div>
+            ${r.problemas.length ? `<ul class="small mt-2">${r.problemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>
+          <div class="table-wrap"><table class="table"><thead><tr><th>Assunto</th><th style="text-align:right">No backup</th><th style="text-align:right">Hoje no sistema</th><th>Diferença</th></tr></thead><tbody>
+          ${r.linhas.filter(l => l.backup || l.agora).map(l => `<tr><td>${esc(l.nome)}</td><td style="text-align:right">${l.backup ?? '—'}</td><td style="text-align:right">${l.agora}</td><td>${dif(l)}</td></tr>`).join('')}</tbody></table></div>`;
+      } catch (er) { res.innerHTML = `<div class="sens-lock">${I('alert', 16)} ${esc(er.message)}</div>`; }
+    });
+    el.querySelector('[data-integ]').addEventListener('click', ev => ui().busy(ev.currentTarget, async () => {
+      res.innerHTML = '<div class="small muted">Conferindo…</div>';
+      try {
+        const r = await ICM.api.integridade.conferir();
+        res.innerHTML = r.problemas.length
+          ? `<div class="sens-lock mb-4">${I('alert', 16)} <b>${r.problemas.length} problema(s) encontrado(s)</b> em ${r.conferidos} registros conferidos. Corrija pelo link de cada um (ou peça ajuda ao suporte).</div>
+            <div class="table-wrap"><table class="table"><thead><tr><th>Problema</th><th>Detalhe</th><th>Registro</th></tr></thead><tbody>
+            ${r.problemas.map(p => `<tr><td><b>${esc(p.rotulo)}</b></td><td class="small">${esc(p.detalhe)}</td><td class="small">${p.href ? `<a href="${esc(p.href)}">${esc(p.colecao)} · ${esc(p.id)}</a>` : `${esc(p.colecao)} · ${esc(p.id)}`}</td></tr>`).join('')}</tbody></table></div>`
+          : `<div class="card flat">${I('check', 16)} <b>Nenhum problema encontrado.</b> <span class="small muted">${r.conferidos} registros conferidos.</span></div>`;
+      } catch (er) { res.innerHTML = `<div class="sens-lock">${I('alert', 16)} ${esc(er.message)}</div>`; }
+    }));
     const marca = () => { try { localStorage.setItem('icm_ultimo_backup', new Date().toISOString()); } catch (e) { /* */ } };
     el.querySelector('[data-xlsx]').addEventListener('click', e => ui().busy(e.currentTarget, async () => { await ui().run(() => ICM.api.backup.baixarExcel(), 'Excel gerado — salve na pasta Backups do Drive'); marca(); }).catch(() => { }));
     el.querySelector('[data-json]').addEventListener('click', e => ui().busy(e.currentTarget, async () => { await ui().run(() => ICM.api.backup.baixarJSON(), 'Backup completo baixado — salve na pasta Backups do Drive'); marca(); }).catch(() => { }));

@@ -147,11 +147,26 @@
     return new Promise((res, rej) => { if ([...document.scripts].some(s => s.src.endsWith(src))) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Falha ao carregar ' + src)); document.head.appendChild(s); });
   }
   const NOMES_ABA = { alunos: 'Alunos', matriculas: 'Matrículas em turmas', projetos: 'Projetos', turmas: 'Turmas', aulas: 'Aulas', eventos: 'Eventos', ocorrencias: 'Ocorrências', usuarios: 'Usuários', patrimonio: 'Patrimônio', emprestimos: 'Empréstimos', espera: 'Lista de espera', reunioes: 'Reuniões', voluntarios: 'Voluntários', bolsistas: 'Bolsistas e monitores', bolsas_pagamentos: 'Folha de bolsas', certificados: 'Certificados', doadores: 'Doadores', doacoes: 'Doações', associados: 'Associados', mensalidades: 'Mensalidades', pesquisas: 'Pesquisas', recursos: 'Espaços e insumos', reservas: 'Reservas', estoque_itens: 'Estoque — itens', estoque_mov: 'Estoque — movimentos', equipe: 'Equipe', comunicados: 'Comunicados', assinaturas: 'Assinaturas', avisos_log: 'WhatsApp enviados', atas: 'Atas', mandatos: 'Mandatos', estatuto: 'Estatuto', docs_inst: 'Docs da instituição', auditoria: 'Auditoria' };
+  // Coleções que não têm aba própria no Excel, mas precisam estar no backup completo
+  const OUTRAS_COLECOES = ['acompanhamentos', 'assinaturas_equipe', 'autorizacoes', 'avaliacoes', 'avisos_ausencia', 'calendario', 'campanhas', 'compras', 'conferencias', 'contratos_assinatura',
+    'cronograma_pedagogico', 'doacoes_online', 'encaminhamentos', 'escalas', 'fin_contas', 'fin_contas_fixas', 'fin_lancamentos', 'fin_orcamentos', 'fornecedores', 'ouvidoria', 'pareceres', 'pia',
+    'planos_mensais', 'solicitacoes_cadastro', 'solicitacoes_justificativa'];
+  const FORA_DO_BACKUP = /^(chat_|config$|arquivos$)/;
+  async function todasColecoes() {
+    const s = new Set([...Object.keys(NOMES_ABA), ...OUTRAS_COLECOES]);
+    // No banco real, inclui também qualquer coleção nova que exista lá (para nada ficar de fora)
+    if (S().modo === 'supabase' && S().sb) {
+      try { const { data } = await S().sb.rpc('uso_armazenamento', {}); Object.keys((data && data.registros_por_colecao) || {}).forEach(c => s.add(c.replace(/_privado$/, ''))); } catch (e) { /* segue com a lista conhecida */ }
+    }
+    return [...s].filter(c => !FORA_DO_BACKUP.test(c));
+  }
   const backup = {
-    async snapshot({ comArquivos = true } = {}) {
+    todasColecoes,
+    async snapshot({ comArquivos = true, todas = true } = {}) {
       need('backup.exportar');
-      const out = { gerado_em: new Date().toISOString(), sistema: 'ICM Sistema', versao: 3, config: await S().getConfig() };
-      for (const k of Object.keys(NOMES_ABA).concat(comArquivos ? ['arquivos'] : [])) out[k] = await S().list(k);
+      const out = { gerado_em: new Date().toISOString(), sistema: 'ICM Sistema', versao: 4, config: await S().getConfig() };
+      const cols = todas ? await todasColecoes() : Object.keys(NOMES_ABA);
+      for (const k of cols.concat(comArquivos ? ['arquivos'] : [])) out[k] = await S().list(k).catch(() => []);
       out.usuarios = out.usuarios.map(({ senha_hash, ...x }) => x);
       return out;
     },
@@ -163,7 +178,7 @@
     },
     async baixarExcel() {
       await carregarScript('js/vendor/xlsx.full.min.js');
-      const snap = await backup.snapshot({ comArquivos: false });
+      const snap = await backup.snapshot({ comArquivos: false, todas: false });
       const wb = window.XLSX.utils.book_new();
       Object.entries(NOMES_ABA).forEach(([k, nome]) => {
         const linhas = (snap[k] || []).map(r => achatar(r));
@@ -178,6 +193,36 @@
       const txt = await file.text(); const snap = JSON.parse(txt);
       if (snap.sistema !== 'ICM Sistema') throw new Error('Arquivo não é um backup do ICM Sistema.');
       return snap;
+    },
+    // Confere um backup SEM restaurar: abre o arquivo (.json ou .json.gz do Drive), conta os registros
+    // de cada assunto, compara com o que está no sistema agora e aponta problemas. Não grava nada.
+    async testar(file) {
+      need('backup.exportar');
+      let txt;
+      if (/\.gz$/i.test(file.name)) {
+        if (!window.DecompressionStream) throw new Error('Este navegador não abre .gz. Use o Chrome ou o Edge atualizados.');
+        txt = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      } else txt = await file.text();
+      let snap;
+      try { snap = JSON.parse(txt); } catch (e) { throw new Error('O arquivo está corrompido ou incompleto (não é um JSON válido).'); }
+      if (!snap || snap.sistema !== 'ICM Sistema') throw new Error('Este arquivo não é um backup do ICM Sistema.');
+      const problemas = [];
+      const linhas = [];
+      const cols = new Set([...(await todasColecoes()), ...Object.keys(snap).filter(k => Array.isArray(snap[k]))]);
+      for (const c of [...cols].sort()) {
+        if (/^(auditoria|perfis|auditoria_90dias|arquivos)$/.test(c)) continue;
+        const noBackup = Array.isArray(snap[c]) ? snap[c] : null;
+        const agora = (await S().list(c).catch(() => [])).length;
+        if (!noBackup) { if (agora) problemas.push(`"${NOMES_ABA[c] || c}" não está no backup (hoje há ${agora} registro(s)).`); linhas.push({ c, nome: NOMES_ABA[c] || c, backup: null, agora }); continue; }
+        const semId = noBackup.filter(r => !r || !r.id).length;
+        if (semId) problemas.push(`"${NOMES_ABA[c] || c}": ${semId} registro(s) sem identificação.`);
+        linhas.push({ c, nome: NOMES_ABA[c] || c, backup: noBackup.length, agora });
+      }
+      const alunos = snap.alunos || [];
+      if (!alunos.length) problemas.push('O backup não tem nenhum aluno.');
+      const total = linhas.reduce((s, l) => s + (l.backup || 0), 0);
+      await audit('backup', 'sistema', '', `Backup conferido sem restaurar: ${file.name} (${total} registros)`);
+      return { gerado_em: snap.gerado_em, tamanho: file.size, total, linhas, problemas, temConfig: !!snap.config };
     },
     NOMES_ABA
   };

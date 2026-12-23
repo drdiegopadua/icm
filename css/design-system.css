@@ -363,6 +363,24 @@ p { margin: 0; }
 .toast.ok .ic { background: linear-gradient(135deg, #059669, #34d399); }
 .toast.warn .ic { background: linear-gradient(135deg, #d97706, #fbbf24); }
 .toast.danger .ic { background: linear-gradient(135deg, #dc2626, #f87171); }
+.toast .toast-x { flex: none; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 8px; display: grid; place-items: center; }
+.toast .toast-x:hover { color: var(--text); background: var(--surface-3, rgba(0,0,0,.06)); }
+@media (max-width: 640px) { .toasts { left: 12px; right: 12px; bottom: 12px; } .toast { min-width: 0; max-width: none; } }
+/* Menu "⋯" de ações secundárias */
+.mais-acoes { position: relative; display: inline-block; }
+.mais-acoes .mais-menu { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 230px; padding: 6px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--sh-out-lg); border: var(--b-1) solid var(--line); flex-direction: column; gap: 2px; text-align: left; }
+.mais-acoes.aberto .mais-menu { display: flex; }
+.mais-acoes .mais-menu .btn { justify-content: flex-start; width: 100%; box-shadow: none; white-space: nowrap; }
+/* Tabelas no celular: cada linha vira um cartão com "Coluna: valor" */
+@media (max-width: 720px) {
+  .table.tabela-cartao, .table.tabela-cartao tbody, .table.tabela-cartao tr, .table.tabela-cartao td { display: block; width: 100%; }
+  .table.tabela-cartao thead { display: none; }
+  .table.tabela-cartao tbody tr { margin-bottom: 10px; border-radius: var(--r-md); background: var(--surface-2); padding: 6px 0; }
+  .table.tabela-cartao td { background: none; border-radius: 0 !important; padding: 6px 14px; text-align: left !important; white-space: normal !important; }
+  .table.tabela-cartao td[data-label]:not(:empty)::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+  .table.tabela-cartao td:empty { display: none; }
+  .table.tabela-cartao .mais-acoes .mais-menu { right: auto; left: 0; }
+}
 
 /* ---------- Utilitários ---------- */
 .row { display: flex; align-items: center; gap: var(--s-3); }

@@ -5,15 +5,26 @@
   const I = (n, s) => ICM.icon(n, s);
 
   // ---------- Toast ----------
-  function toast(msg, type = 'info', ms = 3200) {
+  // Erros e alertas ficam mais tempo (e o tempo é proporcional ao tamanho do texto); passar o mouse pausa; o X fecha
+  function toast(msg, type = 'info', ms) {
     let box = document.querySelector('.toasts');
-    if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+    if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
     const ic = { info: 'info', ok: 'check', warn: 'alert', danger: 'alert' }[type] || 'info';
+    const texto = String(msg ?? '');
+    const base = { danger: 7000, warn: 5500, ok: 3200, info: 4000 }[type] || 4000;
+    ms = Math.max(ms || 0, base, Math.min(15000, 1500 + texto.length * 60));
     const t = document.createElement('div');
     t.className = `toast ${type}`;
-    t.innerHTML = `<div class="ic">${I(ic, 18)}</div><div>${esc(msg)}</div>`;
+    if (type === 'danger') t.setAttribute('role', 'alert');
+    t.innerHTML = `<div class="ic">${I(ic, 18)}</div><div class="grow">${esc(texto)}</div><button type="button" class="toast-x" aria-label="Fechar aviso">${I('x', 14)}</button>`;
     box.appendChild(t);
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms);
+    let resta = ms, ini = Date.now(), tm;
+    const sai = () => { clearTimeout(tm); t.classList.add('out'); setTimeout(() => t.remove(), 300); };
+    const conta = () => { ini = Date.now(); tm = setTimeout(sai, resta); };
+    t.addEventListener('mouseenter', () => { clearTimeout(tm); resta -= Date.now() - ini; });
+    t.addEventListener('mouseleave', conta);
+    t.querySelector('.toast-x').addEventListener('click', sai);
+    conta();
   }
 
   // ---------- Modal ----------
@@ -203,6 +214,37 @@
     render();
   }
 
+  // ---------- Tabelas no celular ----------
+  // Cada célula recebe o nome da coluna (data-label); no celular a linha vira um cartão "Coluna: valor".
+  function rotularTabelas(root = document) {
+    root.querySelectorAll('table.table:not(.sem-cartao)').forEach(tb => {
+      const linhas = tb.querySelectorAll('tbody tr:not([data-rot])');
+      if (!linhas.length) return;
+      const nomes = [...tb.querySelectorAll('thead th')].map(th => th.textContent.trim());
+      if (!nomes.length || tb.querySelector('th[colspan]')) { tb.classList.add('sem-cartao'); return; }
+      tb.classList.add('tabela-cartao');
+      linhas.forEach(tr => { tr.setAttribute('data-rot', ''); [...tr.children].forEach((td, i) => { if (nomes[i] && !td.hasAttribute('colspan')) td.setAttribute('data-label', nomes[i]); }); });
+    });
+  }
+  let rotTimer = null;
+  new MutationObserver(() => { clearTimeout(rotTimer); rotTimer = setTimeout(() => rotularTabelas(), 80); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+
+  // ---------- Menu "⋯" de ações secundárias ----------
+  // HTML: <div class="mais-acoes"><button class="btn btn-sm btn-ghost btn-icon" data-mais-acoes>…</button><div class="mais-menu">botões…</div></div>
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-mais-acoes]');
+    document.querySelectorAll('.mais-acoes.aberto').forEach(m => { if (!b || m !== b.parentElement) m.classList.remove('aberto'); });
+    if (b) { e.preventDefault(); const m = b.parentElement; m.classList.toggle('aberto'); b.setAttribute('aria-expanded', m.classList.contains('aberto')); }
+    else if (e.target.closest('.mais-menu button')) document.querySelectorAll('.mais-acoes.aberto').forEach(m => m.classList.remove('aberto'));
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.mais-acoes.aberto').forEach(m => m.classList.remove('aberto')); });
+  function maisAcoes(botoes, rotulo = 'Mais ações') {
+    const l = botoes.filter(Boolean);
+    if (!l.length) return '';
+    return `<div class="mais-acoes"><button type="button" class="btn btn-sm btn-ghost btn-icon" data-mais-acoes aria-haspopup="menu" aria-expanded="false" title="${esc(rotulo)}" aria-label="${esc(rotulo)}">${I('more', 16)}</button><div class="mais-menu" role="menu">${l.join('')}</div></div>`;
+  }
+
   // Contador animado
   function countUp(root = document) {
     root.querySelectorAll('[data-count]').forEach(el => {
@@ -220,5 +262,5 @@
       <div class="legend">${data.map(d => `<div><span class="sw" style="background:${d.c}"></span>${esc(d.l)} — <b>${d.v}</b></div>`).join('')}</div></div>`;
   }
 
-  ICM.ui = { toast, modal, confirm, busy, run, badge, areaChip, statusAluno, statusProjeto, empty, kv, field, tabs, photoPicker, photoViewer, countUp, donut, nivelPill };
+  ICM.ui = { toast, maisAcoes, rotularTabelas, modal, confirm, busy, run, badge, areaChip, statusAluno, statusProjeto, empty, kv, field, tabs, photoPicker, photoViewer, countUp, donut, nivelPill };
 })();

@@ -1,0 +1,10 @@
+# Arquivos internos que NÃO vão para o site público (scripts do banco, documentação, ferramentas e testes)
+/supabase
+/docs
+/tools
+/automacoes
+/tests
+/formacao-professores
+/*.bat
+/*.md
+/*.pdf

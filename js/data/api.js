@@ -83,6 +83,9 @@
 
   // ---------- Patrimônio ----------
   function stripValor(i) { return A().can('patrimonio.valores') ? i : { ...i, valor_unitario: null, nota_fiscal: '', fornecedor: '' }; }
+  // Nome do tipo de evento no histórico do bem (inclui os tipos criados no "+")
+  const TIPOS_EVENTO_PAT = { entrada: 'Entrada no inventário', edicao: 'Dados alterados', extravio: 'Extravio', emprestimo: 'Empréstimo', devolucao: 'Devolução', foto: 'Foto do estado do bem', foto_removida: 'Foto removida' };
+  function tipoOcorrenciaPat(t) { return (ICM.C.TIPOS_OCORRENCIA_PAT || {})[t] || TIPOS_EVENTO_PAT[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Ocorrência'); }
   function enrichEmp(e, itens, alunos, users) {
     const item = itens.find(i => i.id === e.item_id) || { nome: '?', tombo: '' };
     let tomador = '', contato = '', responsavel = '';
@@ -550,6 +553,12 @@
           const atual = await api.patrimonio.get(i.id);
           if (!atual) throw new Error('Não foi possível conferir este bem agora. Recarregue a página (Ctrl+F5) e tente salvar de novo.');
           if (i.quantidade < atual.emprestados) throw new Error(`Há ${atual.emprestados} unidade(s) emprestada(s); a quantidade não pode ser menor.`);
+          // Mudança de local, estado ou quantidade pela edição também entra no histórico do bem
+          const mud = [['local', 'Local', v => v || '—'], ['estado', 'Estado', v => ICM.C.ESTADOS_PAT[v] || v || '—'], ['quantidade', 'Quantidade', v => String(v ?? '—')]]
+            .filter(([k]) => k in i && String(i[k] ?? '') !== String(atual[k] ?? ''))
+            .map(([k, n, f]) => `${n}: ${f(atual[k])} → ${f(i[k])}`);
+          if (mud.length) i.historico = (atual.historico || []).concat([{ data: u().today(), tipo: 'edicao', descricao: mud.join(' · '), usuario: me().nome }]);
+          else delete i.historico;
           const r = await S().update('patrimonio', i.id, i);
           await audit('editar', 'patrimonio', r.id, `${r.tombo} — ${r.nome}`);
           return r;
@@ -560,18 +569,56 @@
         await audit('criar', 'patrimonio', r.id, `${r.tombo} — ${r.nome}`);
         return r;
       },
-      async registrar(id, { tipo, descricao, situacao, estado, data }) {
+      async registrar(id, { tipo, descricao, situacao, estado, data, local }) {
         need('patrimonio.editar');
         const i = await S().get('patrimonio', id);
+        if (!tipo) throw new Error('Escolha o tipo da ocorrência.');
         if (tipo === 'baixa') {
           const emp = await S().list('emprestimos', e => e.status === 'ativo' && e.item_id === id);
           if (emp.length) throw new Error('Há empréstimos em aberto deste bem. Registre a devolução antes da baixa.');
         }
+        descricao = String(descricao || '').trim();
         if (!descricao) throw new Error('Descreva o motivo.');
-        const hist = (i.historico || []).concat([{ data: data || u().today(), tipo, descricao, usuario: me().nome }]);
-        const r = await S().update('patrimonio', id, { historico: hist, situacao: situacao || i.situacao, estado: estado || i.estado });
+        local = String(local || '').trim();
+        const extra = [estado && estado !== i.estado ? `Estado: ${ICM.C.ESTADOS_PAT[i.estado] || i.estado || '—'} → ${ICM.C.ESTADOS_PAT[estado] || estado}` : '',
+          local && local !== i.local ? `Local: ${i.local || '—'} → ${local}` : ''].filter(Boolean);
+        const hist = (i.historico || []).concat([{ data: data || u().today(), tipo, descricao, ...(extra.length ? { mudancas: extra.join(' · ') } : {}), usuario: me().nome }]);
+        const patch = { historico: hist, situacao: situacao || i.situacao, estado: estado || i.estado };
+        if (local) patch.local = local;
+        const r = await S().update('patrimonio', id, patch);
         await audit(tipo, 'patrimonio', id, `${i.tombo} — ${descricao}`);
         return r;
+      },
+      tipoNome: tipoOcorrenciaPat,
+      // Linha do tempo completa do bem: cadastro, ocorrências, edições e cada empréstimo e devolução
+      async timeline(id, emps) {
+        const i = await S().get('patrimonio', id); if (!i) return [];
+        emps = emps || await api.emprestimos.list({ item_id: id });
+        const nums = new Set(emps.map(e => e.numero));
+        const EST = v => (ICM.C.ESTADOS_PAT[v] || v || '').toLowerCase();
+        const ev = [];
+        (i.historico || []).forEach((h, n) => {
+          // Avaria/extravio que a devolução já gravava aparecem no evento da própria devolução
+          const m = String(h.descricao || '').match(/^(EMP-\d{4}-\d+):/);
+          if (m && nums.has(m[1]) && ['avaria', 'extravio'].includes(h.tipo)) return;
+          ev.push({ data: h.data, ord: n, tipo: h.tipo, titulo: tipoOcorrenciaPat(h.tipo), descricao: h.descricao, mudancas: h.mudancas || '', usuario: h.usuario || '' });
+        });
+        (i.fotos || []).forEach(f => ev.push({ data: f.data, ord: 5e5, tipo: 'foto', titulo: 'Foto do estado do bem', foto: { id: f.id, src: f.src || f.imagem || '' },
+          descricao: [f.unidade ? `Unidade ${f.unidade} de ${i.quantidade}` : '', f.legenda].filter(Boolean).join(' — ') || 'Foto sem legenda', usuario: f.autor || '' }));
+        emps.forEach(e => {
+          const quem = `${e.tomador}${ICM.C.TIPOS_TOMADOR[e.tipo_tomador] ? `, ${ICM.C.TIPOS_TOMADOR[e.tipo_tomador].toLowerCase()}` : ''}`;
+          ev.push({ data: e.data_saida, ord: 1e6, tipo: 'emprestimo', titulo: 'Empréstimo', emprestimo: e.numero,
+            descricao: `${e.numero}: ${e.quantidade} unidade(s) para ${quem}${e.responsavel ? ` · responsável ${e.responsavel}` : ''}. Saiu em estado ${EST(e.estado_saida) || '—'}${e.finalidade ? ` · ${e.finalidade}` : ''} · devolução prevista ${u().fmtDate(e.previsao_devolucao)}.`,
+            usuario: e.entregue_por_nome || '' });
+          if (e.status === 'devolvido' || e.status === 'extraviado') {
+            const ext = e.status === 'extraviado';
+            ev.push({ data: e.data_devolucao, ord: 2e6, tipo: ext ? 'extravio' : 'devolucao', titulo: ext ? 'Extravio (não devolvido)' : 'Devolução', emprestimo: e.numero,
+              descricao: ext ? `${e.numero}: ${e.quantidade} unidade(s) não devolvida(s) por ${e.tomador}; descontada(s) do inventário.${e.obs_devolucao ? ' ' + e.obs_devolucao : ''}`
+                : `${e.numero}: ${e.tomador} devolveu ${e.quantidade} unidade(s) em estado ${EST(e.estado_devolucao) || '—'}.${e.obs_devolucao ? ' ' + e.obs_devolucao : ''}`,
+              usuario: e.recebido_por_nome || '' });
+          }
+        });
+        return ev.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')) || a.ord - b.ord);
       }
     },
 

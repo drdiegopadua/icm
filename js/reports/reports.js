@@ -487,6 +487,30 @@
     return { title: 'Inventário patrimonial', html, file: `inventario-patrimonial-${U().today()}` };
   };
 
+  // Histórico de um bem: linha do tempo completa (cadastro, ocorrências, empréstimos, devoluções, fotos)
+  B.pat_historico = async ({ item_id }) => {
+    const i = await api().patrimonio.get(item_id);
+    if (!i) throw new Error('Bem não encontrado.');
+    const emps = await api().emprestimos.list({ item_id });
+    const ev = await api().patrimonio.timeline(item_id, emps);
+    const projetos = await api().raw('projetos');
+    const p = projetos.find(x => x.id === i.projeto_id);
+    const cat = ICM.C.CATEGORIAS_PAT[i.categoria] || {};
+    const sit = (ICM.C.SITUACAO_PAT[i.situacao] || {}).nome || i.situacao;
+    const COR = { emprestimo: 'warn', devolucao: 'ok', entrada: 'ok', retorno: 'ok', manutencao: 'warn', avaria: 'danger', extravio: 'danger', baixa: 'danger' };
+    let html = head('Histórico do bem', `${i.tombo} — ${i.nome}`, { inverter: true, extra: [i.marca, i.modelo, i.numero_serie && 'Série ' + i.numero_serie].filter(Boolean).join(' · ') });
+    html += meta([['Categoria', cat.nome || ''], ['Situação', sit], ['Estado atual', ICM.C.ESTADOS_PAT[i.estado] || ''], ['Local', i.local], ['Quantidade', String(i.quantidade)], ['Emprestadas agora', String(i.emprestados)],
+      ['Data de aquisição', U().fmtDate(i.data_aquisicao)], ['Origem', p ? p.nome : (ICM.C.ORIGENS_PAT[i.origem] || 'Recursos próprios / doação')]]);
+    html += kpis([[ev.length, 'Registros no histórico'], [emps.length, 'Empréstimos'], [ev.filter(e => e.tipo === 'manutencao').length, 'Envios para manutenção'], [ev.filter(e => e.tipo === 'foto').length, 'Fotos']]);
+    html += sec(`<h2>Linha do tempo</h2>${table([{ t: 'Data' }, { t: 'Evento' }, { t: 'O que aconteceu' }, { t: 'Registrado por' }],
+      ev.map(e => [U().fmtDate(e.data), { html: `<span class="tag ${COR[e.tipo] || ''}">${esc(e.titulo)}</span>` }, { html: `${esc(e.descricao || '')}${e.mudancas ? `<div style="font-size:10.5px;color:#5b6788;margin-top:2px">${esc(e.mudancas)}</div>` : ''}` }, e.usuario || '—']))}`);
+    const fotos = (i.fotos || []).slice().sort((a, b) => String(a.data).localeCompare(String(b.data))).map(f => ({ src: f.src || f.imagem || '', legenda: `${U().fmtDate(f.data)}${f.unidade ? ` · unidade ${f.unidade}` : ''}${f.legenda ? ' — ' + f.legenda : ''}` })).filter(f => f.src);
+    if (fotos.length) html += sec(`<h2>Fotos do estado do bem</h2>${photos(fotos, 12)}`);
+    html += sec(`<p style="font-size:11px;color:#3a4669">Documento gerado em ${esc(U().fmtDate(U().today()))} a partir dos registros do ICM Sistema. Empréstimos e devoluções têm termo próprio, que pode ser reimpresso pelo número indicado.</p>`);
+    html += signs('Responsável pelo patrimônio', 'Direção');
+    return { title: `Histórico ${i.tombo}`, html, file: `historico-${i.tombo}` };
+  };
+
   B.pat_emprestimos = async ({ de, ate }) => {
     de = de || `${U().today().slice(0, 4)}-01-01`; ate = ate || U().today();
     const all = await api().emprestimos.list();
@@ -528,6 +552,7 @@
     pat_inventario: ['Lendo inventário', 'Agrupando por categoria', 'Somando valores', 'Montando documento'],
     pat_emprestimos: ['Lendo empréstimos', 'Verificando atrasos', 'Montando documento'],
     pat_por_projeto: ['Lendo projetos', 'Vinculando bens', 'Montando documento'],
+    pat_historico: ['Lendo o bem', 'Juntando ocorrências, empréstimos e fotos', 'Montando linha do tempo'],
     turma_mensal: ['Coletando aulas do mês', 'Consolidando chamadas', 'Reunindo planos e relatórios', 'Organizando fotos', 'Montando documento'],
     turma_anual: ['Coletando aulas do ano', 'Calculando horas por mês', 'Consolidando frequência', 'Reunindo eventos', 'Montando documento'],
     projeto: ['Carregando dados do projeto', 'Somando aulas e horas', 'Calculando metas', 'Traçando perfil dos beneficiários', 'Reunindo eventos e fotos', 'Montando documento'],
@@ -538,7 +563,7 @@
     autorizacao_viagem: ['Carregando evento', 'Lendo matrículas dos alunos', 'Preenchendo autorizações'],
     ficha_aluno: ['Carregando cadastro', 'Consolidando frequência', 'Montando ficha']
   };
-  const TITLES = { autorizacao_viagem: 'Autorizações de viagem', termo_emprestimo: 'Termo de empréstimo', termo_devolucao: 'Termo de devolução e recebimento', pat_inventario: 'Inventário patrimonial', pat_emprestimos: 'Relatório de empréstimos', pat_por_projeto: 'Bens por projeto', turma_mensal: 'Relatório mensal da turma', turma_anual: 'Relatório anual da turma', projeto: 'Relatório do projeto', projeto_anual: 'Relatório anual do projeto', assiduidade: 'Relatório de assiduidade', osc_anual: 'Relatório anual de atividades', evento: 'Relatório do evento', ficha_aluno: 'Ficha do aluno' };
+  const TITLES = { autorizacao_viagem: 'Autorizações de viagem', termo_emprestimo: 'Termo de empréstimo', termo_devolucao: 'Termo de devolução e recebimento', pat_inventario: 'Inventário patrimonial', pat_emprestimos: 'Relatório de empréstimos', pat_por_projeto: 'Bens por projeto', pat_historico: 'Histórico do bem', turma_mensal: 'Relatório mensal da turma', turma_anual: 'Relatório anual da turma', projeto: 'Relatório do projeto', projeto_anual: 'Relatório anual do projeto', assiduidade: 'Relatório de assiduidade', osc_anual: 'Relatório anual de atividades', evento: 'Relatório do evento', ficha_aluno: 'Ficha do aluno' };
 
   async function generate(kind, params) {
     try {

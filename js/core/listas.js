@@ -16,6 +16,7 @@
     CATEGORIAS_ESTOQUE: { t: 'obj', titulo: 'Categoria de estoque', cor: true, base: { icon: 'more' } },
     ORIGENS_PAT: { t: 'str', titulo: 'Origem do recurso', prefixo: 'origem:' },
     TIPOS_OCORRENCIA: { t: 'obj', titulo: 'Tipo de ocorrência', base: { cls: 'neutral', icon: 'info' } },
+    TIPOS_OCORRENCIA_PAT: { t: 'str', titulo: 'Tipo de ocorrência do bem' },
     RUBRICAS: { t: 'str', titulo: 'Rubrica de despesa' },
     CATEGORIAS_RECEITA: { t: 'str', titulo: 'Categoria de receita' },
     TIPOS_DOACAO: { t: 'str', titulo: 'Tipo de doação' },

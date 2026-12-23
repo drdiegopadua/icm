@@ -4,6 +4,7 @@
   const I = (n, s) => ICM.icon(n, s);
   const { esc, fmtDate, money, num } = ICM.util;
   const ui = () => ICM.ui;
+  const toast = (m, t) => ICM.ui.toast(m, t);
   const CAT = () => ICM.C.CATEGORIAS_PAT;
 
   const catChip = c => { const x = CAT()[c] || CAT().outro; return `<span class="area-chip" style="--c:${x.cor}">${esc(x.nome)}</span>`; };
@@ -113,6 +114,7 @@
     const projetos = await ICM.api.raw('projetos');
     const p = projetos.find(x => x.id === i.projeto_id);
     const emps = await ICM.api.emprestimos.list({ item_id: i.id });
+    const linha = await ICM.api.patrimonio.timeline(i.id, emps);
     const c = CAT()[i.categoria] || CAT().outro;
     const valores = ICM.auth.can('patrimonio.valores');
     const edit = ICM.auth.can('patrimonio.editar');
@@ -137,8 +139,9 @@
           ${ui().kv([['Local', i.local], ['Projeto / origem', p ? p.nome : (ICM.C.ORIGENS_PAT[i.origem] || 'Recursos próprios / doação')], ['Fonte do recurso', p ? ICM.C.FONTES[p.fonte] : ''], ['Data de aquisição', fmtDate(i.data_aquisicao)],
             ...(valores ? (dp => [['Valor unitário', i.valor_unitario ? money(i.valor_unitario) : ''], ['Valor total (aquisição)', i.valor_unitario ? money(i.valor_unitario * i.quantidade) : ''], ['Depreciação acumulada', dp.total ? `${money(dp.depreciado)} (${dp.pct}% · vida útil ${dp.vida} anos)` : ''], ['Valor contábil hoje', dp.total ? money(dp.contabil) : ''], ['Nota fiscal', i.nota_fiscal], ['Fornecedor', i.fornecedor]])(ICM.api.depreciacao(i)) : []),
             ['Observações', i.observacoes]])}</div>
-        <div class="card"><div class="section-title">${I('history', 18)} Histórico do bem</div>
-          ${(i.historico || []).length ? `<div class="timeline">${[...i.historico].reverse().map(h => `<div class="tl-item"><div class="tl-dot" style="--c:${{ baixa: '#64748b', manutencao: '#f59e0b', avaria: '#ef4444', extravio: '#ef4444', entrada: '#10b981' }[h.tipo] || '#2563eb'}">${I({ baixa: 'trash', manutencao: 'settings', avaria: 'alert', extravio: 'alert', entrada: 'plus' }[h.tipo] || 'info', 14)}</div><div class="tl-card"><div class="tl-date">${esc(fmtDate(h.data))} · ${esc(h.usuario || '')}</div><div class="tl-title" style="text-transform:capitalize">${esc(h.tipo)}</div><div class="tl-desc">${esc(h.descricao)}</div></div></div>`).join('')}</div>` : ui().empty('Sem ocorrências registradas', 'history')}</div>
+        <div class="card"><div class="row between wrap" style="gap:8px"><div class="section-title" style="margin:0">${I('history', 18)} Histórico do bem</div>
+            <button class="btn btn-sm" data-hist-pr title="Imprimir ou salvar em PDF a linha do tempo completa do bem">${I('printer', 15)} Imprimir histórico</button></div>
+          <div class="mt-4">${timelineHtml(linha)}</div></div>
         <div class="card span-all"><div class="section-title">${I('download', 18)} Empréstimos deste bem</div>${empTable(emps)}</div>
         ${fotosCard(i, edit)}
       </div></div>`;
@@ -146,8 +149,51 @@
     const be = el.querySelector('[data-emp]'); if (be) be.addEventListener('click', () => emprestarModal({ item_id: i.id }));
     const bed = el.querySelector('[data-edit]'); if (bed) bed.addEventListener('click', () => itemForm(i));
     const br = el.querySelector('[data-reg]'); if (br) br.addEventListener('click', () => registrarModal(i));
+    el.querySelector('[data-hist-pr]').addEventListener('click', () => ICM.reports.generate('pat_historico', { item_id: i.id }));
+    // Foto do histórico ou da galeria: abre em tela cheia
+    const fotosBem = (i.fotos || []).slice().reverse().filter(f => f.src || f.imagem);
+    el.querySelectorAll('[data-foto-ver]').forEach(b => b.addEventListener('click', () => verFoto(fotosBem, fotosBem.findIndex(f => f.id === b.dataset.fotoVer), i)));
     bindFotos(el, i);
   };
+
+  // ================= Linha do tempo do bem =================
+  const TL = {
+    entrada: ['#10b981', 'plus'], edicao: ['#64748b', 'edit'], emprestimo: ['#0891b2', 'download'], devolucao: ['#10b981', 'upload'],
+    manutencao: ['#f59e0b', 'settings'], retorno: ['#10b981', 'check'], avaria: ['#ef4444', 'alert'], extravio: ['#ef4444', 'alert'],
+    transferencia: ['#8b5cf6', 'pin'], baixa: ['#64748b', 'trash'], foto: ['#2563eb', 'eye'], foto_removida: ['#64748b', 'trash']
+  };
+  function timelineHtml(linha) {
+    if (!linha.length) return ui().empty('Sem ocorrências registradas', 'history');
+    return `<div class="timeline">${linha.slice().reverse().map(h => { const [cor, ic] = TL[h.tipo] || ['#2563eb', 'info']; return `<div class="tl-item"><div class="tl-dot" style="--c:${cor}">${I(ic, 14)}</div>
+      <div class="tl-card"><div class="tl-date">${esc(fmtDate(h.data))}${h.usuario ? ' · ' + esc(h.usuario) : ''}</div><div class="tl-title">${esc(h.titulo)}</div>
+      <div class="tl-desc">${esc(h.descricao || '')}</div>${h.mudancas ? `<div class="xs muted mt-2">${esc(h.mudancas)}</div>` : ''}
+      ${h.foto && h.foto.src ? `<button type="button" class="pat-tl-foto" data-foto-ver="${esc(h.foto.id)}" title="Ver foto em tela cheia" aria-label="Ver foto em tela cheia"><img src="${h.foto.src}" alt=""><span>${I('eye', 16)}</span></button>` : ''}</div></div>`; }).join('')}</div>`;
+  }
+
+  // Foto em tela cheia, com setas para passar as outras fotos do bem
+  function verFoto(fotos, n, i) {
+    if (!fotos.length) return;
+    n = Math.max(0, n);
+    const v = document.createElement('div');
+    v.className = 'foto-cheia'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Foto em tela cheia');
+    v.innerHTML = `<button class="fc-x" data-x aria-label="Fechar">${I('x', 22)}</button>
+      ${fotos.length > 1 ? `<button class="fc-nav fc-ant" data-ant aria-label="Foto anterior">${I('chevronLeft', 28)}</button><button class="fc-nav fc-prox" data-prox aria-label="Próxima foto">${I('chevronRight', 28)}</button>` : ''}
+      <img alt=""><div class="fc-leg"></div>`;
+    const desenhar = () => {
+      const f = fotos[n];
+      v.querySelector('img').src = f.src || f.imagem;
+      v.querySelector('.fc-leg').innerHTML = `<b>${esc([f.unidade ? `Unidade ${f.unidade} de ${i.quantidade}` : '', f.legenda].filter(Boolean).join(' — ') || 'Foto do bem')}</b><span>${esc(fmtDate(f.data))}${f.autor ? ' · ' + esc(f.autor) : ''}${fotos.length > 1 ? ` · ${n + 1} de ${fotos.length}` : ''}</span>`;
+    };
+    const fechar = () => { v.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', tecla, true); };
+    const ir = d => { n = (n + d + fotos.length) % fotos.length; desenhar(); };
+    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } else if (e.key === 'ArrowLeft') ir(-1); else if (e.key === 'ArrowRight') ir(1); };
+    v.addEventListener('click', e => { if (e.target === v) fechar(); });
+    v.querySelector('[data-x]').addEventListener('click', fechar);
+    const a = v.querySelector('[data-ant]'); if (a) { a.addEventListener('click', () => ir(-1)); v.querySelector('[data-prox]').addEventListener('click', () => ir(1)); }
+    document.addEventListener('keydown', tecla, true);
+    document.body.appendChild(v); document.body.style.overflow = 'hidden';
+    desenhar(); v.querySelector('[data-x]').focus();
+  }
 
   // ================= Fotos do estado do bem (com legenda) =================
   // Grava só o campo "fotos": não regrava o bem inteiro, para não apagar valores de quem não os vê.
@@ -156,10 +202,10 @@
     const lote = (i.quantidade || 1) > 1;
     const rotulo = f => (f.unidade ? `Unidade ${f.unidade} de ${i.quantidade} — ` : '');
     const itens = fotos.slice().reverse().map(f => `<figure class="pat-foto">
-        <img src="${f.src || f.imagem || ''}" alt="${esc(rotulo(f) + (f.legenda || 'Foto do bem'))}">
+        <button type="button" class="pat-foto-img" data-foto-ver="${esc(f.id)}" title="Ver em tela cheia" aria-label="Ver foto em tela cheia"><img src="${f.src || f.imagem || ''}" alt="${esc(rotulo(f) + (f.legenda || 'Foto do bem'))}"><span class="pat-foto-olho">${I('eye', 18)}</span></button>
         <figcaption><b>${esc(f.unidade ? 'Unidade ' + f.unidade : '')}${f.unidade && f.legenda ? ' · ' : ''}${esc(f.legenda || (f.unidade ? '' : 'Sem legenda'))}</b>
           <span class="xs muted">${esc(ICM.util.fmtDate(f.data))} · ${esc(f.autor || '')}</span></figcaption>
-        ${edit ? `<button class="btn btn-sm btn-ghost" data-foto-del="${esc(f.id)}">Remover</button>` : ''}
+        <div class="row" style="gap:4px;padding:0 6px 6px"><button class="btn btn-sm btn-ghost" data-foto-ver="${esc(f.id)}">${I('eye', 15)} Ver</button>${edit ? `<button class="btn btn-sm btn-ghost" data-foto-del="${esc(f.id)}">Remover</button>` : ''}</div>
       </figure>`).join('');
     return `<div class="card span-all"><div class="section-title">${I('eye', 18)} Estado do bem (fotos)</div>
       ${itens ? `<div class="pat-fotos">${itens}</div>` : '<p class="small muted">Nenhuma foto ainda.</p>'}
@@ -192,7 +238,9 @@
     el.querySelectorAll('[data-foto-del]').forEach(b => b.addEventListener('click', async () => {
       if (!await ICM.ui.confirm({ title: 'Remover esta foto?', text: 'A foto sai do registro do bem.', ok: 'Remover', danger: true })) return;
       const atual = (await ICM.store.get('patrimonio', i.id)) || {};
-      await ICM.store.update('patrimonio', i.id, { fotos: (atual.fotos || []).filter(f => f.id !== b.dataset.fotoDel) });
+      const f0 = (atual.fotos || []).find(f => f.id === b.dataset.fotoDel) || {};
+      const hist = (atual.historico || []).concat([{ data: ICM.util.today(), tipo: 'foto_removida', descricao: `Foto de ${fmtDate(f0.data)} removida${f0.legenda ? ': ' + f0.legenda : ''}.`, usuario: ICM.auth.user().nome }]);
+      await ICM.store.update('patrimonio', i.id, { fotos: (atual.fotos || []).filter(f => f.id !== b.dataset.fotoDel), historico: hist });
       toast('Foto removida.', 'ok');
       ICM.app.reload();
     }));
@@ -269,7 +317,7 @@
     const m = ui().modal({
       title: `Registrar ocorrência — ${i.tombo}`, size: 'sm',
       body: `<form class="col">
-        ${F({ name: 'tipo', label: 'Tipo', type: 'select', options: [['manutencao', 'Envio para manutenção'], ['retorno', 'Retorno da manutenção'], ['avaria', 'Avaria / dano'], ['transferencia', 'Mudança de local'], ['baixa', 'Baixa patrimonial (descarte, furto, doação)']] })}
+        ${F({ name: 'tipo', label: 'Tipo', type: 'select', options: Object.entries(ICM.C.TIPOS_OCORRENCIA_PAT), lista: 'TIPOS_OCORRENCIA_PAT' })}
         ${F({ name: 'data', label: 'Data', type: 'date', value: ICM.util.today() })}
         ${F({ name: 'estado', label: 'Estado após ocorrência', type: 'select', value: i.estado, options: Object.entries(ICM.C.ESTADOS_PAT) })}
         ${F({ name: 'local', label: 'Novo local (se mudou)', value: '' })}
@@ -281,10 +329,7 @@
       const d = ICM.util.formData(m.$('form'));
       const situacao = { manutencao: 'manutencao', retorno: 'ativo', baixa: 'baixado' }[d.tipo];
       if (d.tipo === 'baixa' && !(await ui().confirm({ title: 'Confirmar baixa', text: 'A baixa retira o bem do inventário ativo (fica no histórico). Confirmar?', ok: 'Dar baixa', danger: true }))) return;
-      await ui().run(async () => {
-        await ICM.api.patrimonio.registrar(i.id, { ...d, situacao });
-        if (d.local) await ICM.api.patrimonio.save({ ...(await ICM.api.patrimonio.get(i.id)), local: d.local });
-      }, 'Ocorrência registrada');
+      await ui().run(() => ICM.api.patrimonio.registrar(i.id, { ...d, situacao }), 'Ocorrência registrada');
       m.close(); ICM.app.reload();
     }).catch(() => { }));
   }

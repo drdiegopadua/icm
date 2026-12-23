@@ -1168,6 +1168,8 @@
 
     // Origem do recurso de bens que não vieram de projeto (ampliável pelo +)
     ORIGENS_PAT: { doacao: 'Doação', proprio: 'Recursos próprios' },
+    // Tipos de ocorrência do bem (o "+" do campo cria outros; config.listas)
+    TIPOS_OCORRENCIA_PAT: { manutencao: 'Envio para manutenção', retorno: 'Retorno da manutenção', avaria: 'Avaria / dano', transferencia: 'Mudança de local', baixa: 'Baixa patrimonial (descarte, furto, doação)' },
     ESTADOS_PAT: { novo: 'Novo', bom: 'Bom', regular: 'Regular', ruim: 'Ruim', inservivel: 'Inservível' },
 
     SITUACAO_PAT: {

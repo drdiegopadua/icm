@@ -12,9 +12,39 @@
   }
   let saved = null; try { saved = localStorage.getItem('icm_theme'); } catch (e) { /* ignore */ }
   applyTheme(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  // Troca de tema: a nova cor se espalha num círculo a partir do botão (transição nativa do navegador)
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-theme-toggle]')) applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    const b = e.target.closest('[data-theme-toggle]'); if (!b) return;
+    const novo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    if (typeof document.startViewTransition !== 'function' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return applyTheme(novo);
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const h = document.documentElement;
+    h.style.setProperty('--tx', x + 'px'); h.style.setProperty('--ty', y + 'px');
+    h.style.setProperty('--tr', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
+    h.classList.add('tema-trocando');
+    const t = document.startViewTransition(() => applyTheme(novo));
+    t.ready.catch(() => { });
+    t.finished.catch(() => { }).finally(() => h.classList.remove('tema-trocando'));
+    setTimeout(() => h.classList.remove('tema-trocando'), 1500);
   });
+
+  // Cartões: luz que acompanha o mouse e leve inclinação 3D (só com mouse; cartões pequenos)
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let alvo = null;
+    const soltar = () => { if (alvo) { alvo.classList.remove('luz'); alvo.style.removeProperty('--rx'); alvo.style.removeProperty('--ry'); alvo = null; } };
+    document.addEventListener('pointermove', e => {
+      const c = e.target.closest && e.target.closest('.card.hoverable, .at-item, .report-card');
+      if (c !== alvo) soltar();
+      if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = c.getBoundingClientRect();
+      alvo = c; c.classList.add('luz');
+      const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      c.style.setProperty('--mx', (px * 100).toFixed(1) + '%'); c.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+      if (r.width <= 520) { c.style.setProperty('--rx', ((.5 - py) * 6).toFixed(2) + 'deg'); c.style.setProperty('--ry', ((px - .5) * 6).toFixed(2) + 'deg'); }
+    }, { passive: true });
+    document.addEventListener('pointerleave', soltar);
+    window.addEventListener('blur', soltar);
+  }
 
   // ---------- Rotas ----------
   const routes = [
@@ -187,7 +217,7 @@
 
   function shell(user) {
     root.innerHTML = `
-      <div class="bg-orbs"><div class="orb ring o1"></div><div class="orb o3"></div></div>
+      <div class="bg-orbs"><div class="aurora"></div><div class="orb ring o1"></div><div class="orb o3"></div></div>
       <div class="app app-topo">
         <header class="topnav glass">
           <a class="brand" href="#/dashboard" aria-label="Início — Instituto Cultural das Montanhas">${ICM.logoCompleta(42)}<span class="brand-txt">Gestão</span></a>
@@ -269,7 +299,26 @@
       </div>`;
     }).join('');
     if (contPronto) guardarCont();
+    moverMarcador(nav);
   }
+
+  // Marcador do menu: uma "pílula" que desliza até o item da tela atual
+  let marcadorAntes = null;
+  function moverMarcador(nav) {
+    nav.querySelectorAll(':scope > .tn-marcador').forEach(x => x.remove());
+    const ativo = nav.querySelector(':scope > .tn-item.active, :scope > .tn-grupo > .tn-grupo-btn.active');
+    if (!ativo || getComputedStyle(nav).flexDirection === 'column') { marcadorAntes = null; nav.classList.remove('com-marcador'); return; }
+    const m = document.createElement('span'); m.className = 'tn-marcador'; m.setAttribute('aria-hidden', 'true');
+    nav.prepend(m); nav.classList.add('com-marcador');
+    const rn = nav.getBoundingClientRect(), ra = ativo.getBoundingClientRect();
+    const alvo = { x: ra.left - rn.left + nav.scrollLeft, y: ra.top - rn.top, w: ra.width, h: ra.height };
+    const pos = p => { m.style.width = p.w + 'px'; m.style.height = p.h + 'px'; m.style.transform = `translate(${p.x}px, ${p.y}px)`; };
+    const de = marcadorAntes; marcadorAntes = alvo;
+    if (!de || (de.x === alvo.x && de.w === alvo.w) || matchMedia('(prefers-reduced-motion: reduce)').matches) { pos(alvo); return; }
+    pos(de); m.getBoundingClientRect(); m.classList.add('anda'); pos(alvo);
+  }
+  let marcadorResize = 0;
+  window.addEventListener('resize', () => { clearTimeout(marcadorResize); marcadorResize = setTimeout(() => { const nav = root.querySelector('.tn-menu'); if (nav) { marcadorAntes = null; moverMarcador(nav); } }, 150); });
 
   // Voltar: vai para a tela "mãe" da trilha (ex.: aluno → lista de alunos); se não houver, volta no histórico
   let parentHref = null;
@@ -342,11 +391,12 @@
     // Troca de tela com deslize (transição nativa do navegador). Só quando muda de tela: redesenhar a mesma
     // tela depois de salvar fica sem animação. Se a tela demora a carregar, o deslize segue com o "carregando".
     const outraTela = path !== telaAtual; telaAtual = path;
-    if (!outraTela || !VT || matchMedia('(prefers-reduced-motion: reduce)').matches) return desenhar();
+    if (!outraTela || !VT || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return desenhar();
     if (transicao) try { transicao.skipTransition(); } catch (e) { /* */ }
     let fim; const terminou = new Promise(r => { fim = r; });
     const t = document.startViewTransition(() => { const p = desenhar(); p.then(fim); return Promise.race([p, new Promise(r => setTimeout(r, 450))]); });
     transicao = t;
+    t.ready.catch(() => { });
     t.finished.catch(() => { }).finally(() => { if (transicao === t) transicao = null; });
     await terminou;
   }

@@ -136,10 +136,23 @@
     const pc = Math.round((v - ant) / ant * 100);
     return pc === 0 ? '<span class="badge neutral dl">= anterior</span>' : `<span class="badge ${pc > 0 ? 'ok' : 'danger'} dl">${pc > 0 ? '▲' : '▼'} ${Math.abs(pc)}%</span>`;
   };
-  const stat = (icon, color, val, label, extra = '', suffix = '', href = '') => {
+  const stat = (icon, color, val, label, extra = '', suffix = '', href = '', rodape = '') => {
     const tag = href ? 'a' : 'div';
-    return `<${tag} class="card stat hoverable"${href ? ` href="${href}" style="color:inherit;text-decoration:none"` : ''}><div class="row between"><div class="ic" style="--c:${color}">${I(icon, 22)}</div>${extra}</div><div class="val" data-count="${val}" data-suffix="${suffix}">0</div><div class="lbl">${esc(label)}</div></${tag}>`;
+    return `<${tag} class="card stat hoverable"${href ? ` href="${href}" style="color:inherit;text-decoration:none"` : ''}><div class="row between"><div class="ic" style="--c:${color}">${I(icon, 22)}</div>${extra}</div><div class="val" data-count="${val}" data-suffix="${suffix}">0</div><div class="lbl">${esc(label)}</div>${rodape}</${tag}>`;
   };
+  // Mini linha (frequência dos últimos meses) que se desenha ao abrir
+  const miniLinha = (vals, cor) => {
+    const v = vals.map(x => x == null ? null : Number(x)); const ok = v.filter(x => x != null);
+    if (ok.length < 2) return '';
+    const min = Math.max(0, Math.min(...ok) - 8), max = Math.min(100, Math.max(...ok) + 4), W = 120, H = 30;
+    const pts = v.map((x, i) => x == null ? null : [i * W / (v.length - 1), H - 3 - (x - min) / (max - min || 1) * (H - 6)]).filter(Boolean);
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    const ult = pts[pts.length - 1];
+    return `<svg class="mini-linha" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" style="--c:${cor}"><path class="area" d="${d} L${ult[0]},${H} L${pts[0][0]},${H} Z"/><path class="traco" d="${d}"/><circle cx="${ult[0]}" cy="${ult[1]}" r="2.6"/></svg>`;
+  };
+  // Serra capixaba em linha fina, desenhada no topo do Início
+  const SERRA_A = 'M0,112 L60,86 L110,98 L170,52 L230,84 L290,64 L350,96 L420,44 L470,70 L540,26 L610,74 L680,52 L740,90 L810,40 L870,66 L940,30 L1000,72 L1070,48 L1130,84 L1200,58';
+  const SERRA_B = 'M0,120 L80,100 L150,108 L220,78 L300,104 L380,82 L460,110 L530,74 L600,96 L680,70 L760,104 L840,76 L920,100 L1000,68 L1080,98 L1150,80 L1200,96';
   const barra = (pct, cls = '') => `<div class="progress mt-2 ${cls}"><span style="width:${Math.max(0, Math.min(100, pct || 0))}%"></span></div>`;
 
   ICM.pages.dashboard = async function (el) {
@@ -154,8 +167,9 @@
     const money = v => U().money(v);
 
     el.innerHTML = `<div class="page painel">
-      <div class="page-head">
-        <div><h1 class="page-title">${saud}, ${esc(user.nome.split(' ')[0])} 👋</h1><div class="page-sub">${esc(DIAS[new Date().getDay()])}, ${esc(U().fmtDateLong(d.hoje))} — ${ehProf ? 'suas turmas em um só lugar.' : 'aqui está o resumo do Instituto.'}</div></div>
+      <div class="page-head painel-head">
+        <svg class="serra no-print" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path class="serra-b" d="${SERRA_B}"/><path class="serra-a" d="${SERRA_A}"/></svg>
+        <div><h1 class="page-title"><span class="saud-ic ${hr >= 5 && hr < 12 ? 'manha' : hr >= 12 && hr < 18 ? 'tarde' : 'noite'}">${I(hr >= 5 && hr < 18 ? 'sun' : 'moon', 26)}</span><span class="saud-txt">${saud}, ${esc(user.nome.split(' ')[0])}</span> <span class="aceno">👋</span></h1><div class="page-sub">${esc(DIAS[new Date().getDay()])}, ${esc(U().fmtDateLong(d.hoje))} — ${ehProf ? 'suas turmas em um só lugar.' : 'aqui está o resumo do Instituto.'}</div></div>
         <div class="row wrap no-print">
           <div class="segmented" data-periodo>${[['mes', 'Este mês'], ['anterior', 'Mês anterior'], ['ano', 'Ano']].map(([k, t]) => `<button data-v="${k}" class="${k === periodo ? 'active' : ''}">${t}</button>`).join('')}</div>
           ${ICM.auth.can('alunos.editar') ? `<a class="btn btn-primary" href="#/alunos/novo">${I('userPlus', 18)} Nova matrícula</a>` : ''}
@@ -173,7 +187,7 @@
         ${stat('users', '#2563eb', d.kpi.alunos, `Alunos ativos · ${d.kpi.novos} novo(s) ${R.rot}${d.kpi.saidas ? ` · ${d.kpi.saidas} saída(s)` : ''}`, delta(d.kpi.novos, d.kpi.novosAnt, 'n'), '', '#/alunos')}
         ${stat('layers', '#8b5cf6', d.kpi.turmas, `Turmas ativas${d.ocupacao.lotadas ? ` · ${d.ocupacao.lotadas} lotada(s)` : ''}`, '', '', '#/turmas')}
         ${stat('clock', '#f97316', Math.round(d.kpi.horas), `Horas de aula ${R.rot} (${d.kpi.aulas} aulas)`, delta(d.kpi.horas, d.kpi.horasAnt), 'h')}
-        ${stat('userCheck', '#10b981', d.kpi.freq || 0, `Frequência ${R.rot}`, delta(d.kpi.freq, d.kpi.freqAnt, 'pp'), '%')}
+        ${stat('userCheck', '#10b981', d.kpi.freq || 0, `Frequência ${R.rot}`, delta(d.kpi.freq, d.kpi.freqAnt, 'pp'), '%', '', miniLinha(d.meses.map(m => m.f), '#10b981'))}
       </div>
       <div class="xs muted mt-2">Comparação com ${esc(R.antRot)}.</div>
 

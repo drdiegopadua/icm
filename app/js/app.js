@@ -41,7 +41,7 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
 };
 const icon = (name, extra = "") =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[name] || ""}</svg>`;
+  `<svg data-i="${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[name] || ""}</svg>`;
 
 document.querySelectorAll("[data-icon]").forEach((el) => { el.outerHTML = icon(el.dataset.icon); });
 $("#btn-voltar").innerHTML = icon("back");
@@ -56,7 +56,26 @@ const NOTAS = [
 ];
 const notasHtml = () => `<div class="notas" aria-hidden="true">${NOTAS.map((n) => `<span class="nota" style="left:${n.x}%;--d:${n.d}s;--a:-${n.a}s;width:${n.t}px;height:${n.t}px">${NOTA_SVG}</span>`).join("")}</div>`;
 
+/* Serra viva (capas): 3 camadas de montanha que deslizam devagar em loop, cada uma num ritmo.
+   O perfil repete a cada 400 unidades, então o loop não tem emenda. */
+function perfilSerra(seed, base, amp) {
+  const W = 400, ondas = [[1, 1], [2, .7], [3, .5], [5, .3], [8, .18], [13, .1]];
+  const soma = ondas.reduce((t, o) => t + o[1], 0);
+  const fase = ondas.map((_, i) => ((Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1 + 1) % 1 * Math.PI);
+  // Picos pontudos: soma de "cristas" (1 - |seno|)
+  const y = (x) => base - amp * Math.pow(ondas.reduce((t, [k, a], i) => t + a * (1 - Math.abs(Math.sin(Math.PI * k * x / W + fase[i]))), 0) / soma, 1.3);
+  let d = "M0 90";
+  for (let x = 0; x <= W * 2; x += 4) d += ` L${x} ${y(x).toFixed(1)}`;
+  return d + ` L${W * 2} 90Z`;
+}
+function serraViva(cls) {
+  const c = [[2, 70, 56, .18, "lenta"], [5, 80, 36, .32, "media"], [9, 88, 16, .55, "rapida"]];
+  return `<svg class="serra serra-viva ${cls}" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">
+    ${c.map(([sd, b, a, op, v]) => `<g class="sv-${v}"><path d="${perfilSerra(sd, b, a)}" fill="currentColor" opacity="${op}"/></g>`).join("")}
+  </svg>`;
+}
 function serra(cls = "") {
+  if (/serra-hero/.test(cls)) return serraViva(cls);
   return `<svg class="serra ${cls}" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 62 L38 40 L62 52 L96 22 L128 46 L150 36 L188 58 L222 30 L246 18 L262 26 L300 52 L332 40 L364 56 L400 44 V90 H0Z" fill="currentColor" opacity=".18"/>
     <path d="M0 74 L30 60 L70 70 L112 48 L150 66 L196 52 L232 70 L270 58 L314 72 L352 60 L400 70 V90 H0Z" fill="currentColor" opacity=".32"/>
@@ -387,7 +406,7 @@ function telaAulas() {
         <div class="section-head"><h2>Grade semanal</h2></div>
         <div class="grade">${[1, 2, 3, 4, 5, 6].map((wd) => {
           const ts = aluno.turmas.map(turma).filter((t) => t && t.dias.includes(wd));
-          return `<div class="grade-dia ${ts.length ? "tem" : ""}"><span>${DIAS[wd]}</span>${ts.map((t) => `<b>${t.inicio}</b><small>${esc(t.nome.split(" — ")[0])}</small>`).join("") || "<small>—</small>"}</div>`;
+          return `<div class="grade-dia ${ts.length ? "tem" : ""} ${wd === hoje().getDay() ? "hoje" : ""}"><span>${DIAS[wd]}</span>${ts.map((t) => `<b>${t.inicio}</b><small>${esc(t.nome.split(" — ")[0])}</small>`).join("") || "<small>—</small>"}</div>`;
         }).join("")}</div>
       </section>
 
@@ -406,6 +425,7 @@ function telaAulas() {
       ${modoNote()}`;
 
     view.querySelectorAll("[data-dia]").forEach((b) => b.addEventListener("click", () => { dia = Number(b.dataset.dia); render(); }));
+    contar(view);
     desenharAvisosAula(aluno, d, aulas);
     ligarSeletorAluno(render);
     if (cats.length) {
@@ -426,7 +446,8 @@ function altitude(aluno) {
   const total = (f.P || 0) + (f.F || 0) + (f.J || 0);
   if (!total) return `<div class="alt-num"><strong>—</strong><span>ainda sem aulas registradas em ${esc(f.ano || "")}</span></div>`;
   const pct = Math.round((((f.P || 0) + (f.J || 0)) / total) * 100);
-  return `<div class="alt-num"><strong>${pct}%</strong><span>de presença em ${esc(f.ano || "")}</span></div>
+  return `<div class="alt-cume" style="--pct:${Math.max(4, pct)}%">${serra("serra-alt-cheia")}</div>
+          <div class="alt-num"><strong data-conta="${pct}" data-suf="%">${pct}%</strong><span>de presença em ${esc(f.ano || "")}</span></div>
           <div class="alt-meta"><span class="chip ${pct >= 75 ? "gold" : ""}">${pct >= 75 ? "Sem alertas" : "Atenção às faltas"}</span><span class="small muted">${f.P || 0} presença${f.P === 1 ? "" : "s"} · ${f.F || 0} falta${f.F === 1 ? "" : "s"}${f.J ? ` · ${f.J} justificada${f.J === 1 ? "" : "s"}` : ""}</span></div>`;
 }
 
@@ -671,6 +692,7 @@ async function telaVan() {
       cancelAnimationFrame(vanAnim); vanMarker.remove();
       st.innerHTML = `${icon("bus")}<span>Van fora de rota no momento</span>`;
       $("#eta").textContent = "—";
+      $("#eta").classList.remove("chegando");
       $("#eta-sub").textContent = "aguardando a van";
       view.querySelectorAll("#paradas li").forEach((li) => { li.classList.remove("feita"); li.querySelector("span").textContent = ""; });
       return;
@@ -685,10 +707,12 @@ async function telaVan() {
     if (idx <= minha.i) {
       const m = faltaMin(minha.i);
       $("#eta").textContent = m <= 1 ? "Chegando!" : `${m} min`;
+      $("#eta").classList.toggle("chegando", m <= 1);
       const prox = paradas.find((p) => p.i > idx);
       $("#eta-sub").textContent = prox ? `próxima parada: ${prox.nome}` : "";
     } else {
       $("#eta").textContent = "Já passou";
+      $("#eta").classList.remove("chegando");
       $("#eta-sub").textContent = `a van seguiu para ${paradas[paradas.length - 1].nome}`;
     }
     view.querySelectorAll("#paradas li").forEach((li) => {
@@ -1537,6 +1561,18 @@ function nomeMes(ym) { const [a, m] = ym.split("-"); const n = NOME_MES[Number(m
 function mesAtual() { const d = hoje(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 function mudaMes(ym, n) { const [a, m] = ym.split("-").map(Number); const d = new Date(a, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 
+/* Números que contam do zero até o valor (frequência, presenças...) */
+function contar(raiz) {
+  const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  raiz.querySelectorAll("[data-conta]").forEach((el) => {
+    const fim = Number(el.dataset.conta), suf = el.dataset.suf || "";
+    if (!isFinite(fim) || calmo || fim === 0) return;
+    const t0 = performance.now(), dur = 1100;
+    const passo = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(fim * (1 - Math.pow(1 - k, 3))) + suf; if (k < 1) requestAnimationFrame(passo); };
+    el.textContent = "0" + suf; requestAnimationFrame(passo);
+  });
+}
+
 /* Confete discreto: 100% de presença no mês. Aparece uma vez por aluno e mês neste aparelho. */
 function festejar(chave) {
   try { if (localStorage.getItem(chave)) return; localStorage.setItem(chave, "1"); } catch (e) { /* modo privado: festeja mesmo assim */ }
@@ -1591,9 +1627,9 @@ async function carregarResumo(a, mes, box) {
     : tot.F >= 3 ? `${esc(primeiro)} teve ${tot.F} faltas sem justificativa. Procure a coordenação para combinarmos como ajudar.`
     : `${esc(primeiro)} teve ${tot.F} falta(s) sem justificativa neste mês.`;
   box.innerHTML = `${cab}
-    <div class="resumo-total"><div><strong>${freq == null ? "—" : freq + "%"}</strong><span>frequência</span></div>
-      <div><strong>${tot.P}</strong><span>presenças</span></div><div><strong class="${tot.F ? "txt-danger" : ""}">${tot.F}</strong><span>faltas</span></div>
-      <div><strong>${tot.J}</strong><span>justificadas</span></div></div>
+    <div class="resumo-total"><div><strong ${freq == null ? "" : `data-conta="${freq}" data-suf="%"`}>${freq == null ? "—" : freq + "%"}</strong><span>frequência</span></div>
+      <div><strong data-conta="${tot.P}">${tot.P}</strong><span>presenças</span></div><div><strong class="${tot.F ? "txt-danger" : ""}" data-conta="${tot.F}">${tot.F}</strong><span>faltas</span></div>
+      <div><strong data-conta="${tot.J}">${tot.J}</strong><span>justificadas</span></div></div>
     <p class="small" style="margin:10px 0 0">${frase}</p>
     ${turmas.length > 1 || (turmas.length && turmas[0].aulas) ? `<h3 class="resumo-sub">Por turma</h3>${turmas.map((t) => `<div class="resumo-turma"><div class="grow"><b>${esc(t.turma)}</b>
         <div class="small muted">${t.aulas} aula(s) · ${t.P} presença(s) · ${t.F} falta(s) · ${t.J} justificada(s)</div>
@@ -1604,6 +1640,7 @@ async function carregarResumo(a, mes, box) {
     <h3 class="resumo-sub">Comunicados do mês</h3>
     ${freq === 100 ? `<div class="resumo-festa">🎉 <b>100% de presença!</b> ${esc(primeiro)} foi a todas as aulas do mês.</div>` : ""}
     ${com.length ? com.map((c) => `<details class="resumo-com"><summary><b>${esc(c.titulo || "Comunicado")}</b> <span class="xs muted">${esc(dataCompleta(String(c.em).slice(0, 10)))}</span></summary><p class="small">${esc(c.texto || "")}</p></details>`).join("") : `<p class="small muted">Nenhum comunicado neste mês.</p>`}`;
+  contar(box);
   if (freq === 100) festejar(`icm_festa_${a.matricula || a.nome}_${mes}`);
 }
 
@@ -1846,6 +1883,7 @@ async function atualizarPontoSino(forcar) {
   const novos = itens.filter((i) => !vistos.has(i.chave)).length;
   btn.querySelector(".dot")?.remove();
   if (novos) btn.insertAdjacentHTML("beforeend", '<span class="dot"></span>');
+  btn.classList.toggle("tem-novo", !!novos);
   btn.setAttribute("aria-label", novos ? `Avisos (${novos} novo${novos > 1 ? "s" : ""})` : "Avisos");
 }
 

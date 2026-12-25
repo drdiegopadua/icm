@@ -150,9 +150,34 @@
     const ult = pts[pts.length - 1];
     return `<svg class="mini-linha" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" style="--c:${cor}"><path class="area" d="${d} L${ult[0]},${H} L${pts[0][0]},${H} Z"/><path class="traco" d="${d}"/><circle cx="${ult[0]}" cy="${ult[1]}" r="2.6"/></svg>`;
   };
-  // Serra capixaba em linha fina, desenhada no topo do Início
-  const SERRA_A = 'M0,112 L60,86 L110,98 L170,52 L230,84 L290,64 L350,96 L420,44 L470,70 L540,26 L610,74 L680,52 L740,90 L810,40 L870,66 L940,30 L1000,72 L1070,48 L1130,84 L1200,58';
-  const SERRA_B = 'M0,120 L80,100 L150,108 L220,78 L300,104 L380,82 L460,110 L530,74 L600,96 L680,70 L760,104 L840,76 L920,100 L1000,68 L1080,98 L1150,80 L1200,96';
+  // Serra capixaba realista: 4 camadas de montanhas (mais claras ao fundo, como a névoa de verdade) que
+  // deslizam devagar em loop, cada uma num ritmo (profundidade), com névoa passando e o sol ou a lua atrás.
+  // O perfil é periódico (repete a cada 1200 unidades), por isso o loop não tem emenda.
+  const serraCamada = (seed, base, amp, rug) => {
+    // Picos pontudos: soma de "cristas" (1 - |seno|), que formam cumes em ponta como numa serra de verdade
+    const W = 1200, H = 170, ondas = [[1, 1], [2, .7], [3, .5], [5, .3 * rug], [8, .18 * rug], [13, .1 * rug], [23, .05 * rug]];
+    const soma = ondas.reduce((t, o) => t + o[1], 0);
+    const fase = ondas.map((_, i) => ((Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1 + 1) % 1 * Math.PI);
+    const y = x => base - amp * Math.pow(ondas.reduce((t, [k, a], i) => t + a * (1 - Math.abs(Math.sin(Math.PI * k * x / W + fase[i]))), 0) / soma, 1.25);
+    let d = `M0,${H}`;
+    for (let x = 0; x <= W * 2; x += 6) d += ` L${x},${y(x).toFixed(1)}`;
+    return d + ` L${W * 2},${H} Z`;
+  };
+  const SERRA_HTML = (hr) => {
+    const dia = hr >= 6 && hr < 18;
+    const camadas = [[3, 120, 112, 1], [7, 136, 100, 1.3], [11, 152, 82, 1.6], [17, 170, 62, 2]];
+    return `<div class="serra no-print ${dia ? 'serra-dia' : 'serra-noite'}" aria-hidden="true">
+      <svg viewBox="0 0 1200 170" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id="serraAstro"><stop offset="0" stop-color="var(--astro-1)"/><stop offset=".35" stop-color="var(--astro-2)"/><stop offset="1" stop-color="var(--astro-2)" stop-opacity="0"/></radialGradient>
+          <linearGradient id="serraNevoa" x1="0" x2="1"><stop offset="0" stop-color="var(--nevoa)" stop-opacity="0"/><stop offset=".5" stop-color="var(--nevoa)"/><stop offset="1" stop-color="var(--nevoa)" stop-opacity="0"/></linearGradient>
+        </defs>
+        <circle class="serra-astro" cx="${dia ? 930 : 260}" cy="58" r="70" fill="url(#serraAstro)"/>
+        ${dia ? '' : Array.from({ length: 22 }, (_, i) => `<circle class="serra-estrela" cx="${(i * 197 + 40) % 1200}" cy="${(i * 53) % 70 + 6}" r="${i % 3 ? .9 : 1.4}" style="animation-delay:${(i % 7) * .6}s"/>`).join('')}
+        ${camadas.map(([sd, b, a, r], i) => `<g class="serra-c serra-c${i + 1}"><path d="${serraCamada(sd, b, a, r)}"/></g>${i === 1 ? '<rect class="serra-nevoa" x="-600" y="96" width="1500" height="34" rx="17" fill="url(#serraNevoa)"/>' : ''}`).join('')}
+      </svg>
+    </div>`;
+  };
   const barra = (pct, cls = '') => `<div class="progress mt-2 ${cls}"><span style="width:${Math.max(0, Math.min(100, pct || 0))}%"></span></div>`;
 
   ICM.pages.dashboard = async function (el) {
@@ -168,7 +193,7 @@
 
     el.innerHTML = `<div class="page painel">
       <div class="page-head painel-head">
-        <svg class="serra no-print" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path class="serra-b" d="${SERRA_B}"/><path class="serra-a" d="${SERRA_A}"/></svg>
+        ${SERRA_HTML(hr)}
         <div><h1 class="page-title"><span class="saud-ic ${hr >= 5 && hr < 12 ? 'manha' : hr >= 12 && hr < 18 ? 'tarde' : 'noite'}">${I(hr >= 5 && hr < 18 ? 'sun' : 'moon', 26)}</span><span class="saud-txt">${saud}, ${esc(user.nome.split(' ')[0])}</span> <span class="aceno">👋</span></h1><div class="page-sub">${esc(DIAS[new Date().getDay()])}, ${esc(U().fmtDateLong(d.hoje))} — ${ehProf ? 'suas turmas em um só lugar.' : 'aqui está o resumo do Instituto.'}</div></div>
         <div class="row wrap no-print">
           <div class="segmented" data-periodo>${[['mes', 'Este mês'], ['anterior', 'Mês anterior'], ['ano', 'Ano']].map(([k, t]) => `<button data-v="${k}" class="${k === periodo ? 'active' : ''}">${t}</button>`).join('')}</div>

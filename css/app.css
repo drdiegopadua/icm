@@ -802,18 +802,37 @@ tr.linha-ok > td { background-color: rgba(16, 185, 129, .16); transition: backgr
 }
 
 /* ---------- Animações de design (dez/2026) ---------- */
-/* 1. Serra no topo do Início: duas linhas finas que se desenham; sobe um pouco ao rolar (profundidade) */
+/* 1. Serra no topo do Início: 4 camadas de montanha (perspectiva atmosférica), deslizando em loop em ritmos
+   diferentes, névoa passando, sol (dia) ou lua e estrelas (noite). Ao rolar a página, sobe e esmaece. */
 .painel-head { position: relative; isolation: isolate; padding-top: 18px; }
-.serra { position: absolute; left: -8px; right: -8px; top: -26px; width: calc(100% + 16px); height: 120px; z-index: -1; pointer-events: none; overflow: visible; }
-.serra path { fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 6000; stroke-dashoffset: 6000; animation: serraDesenha 7s cubic-bezier(.3, .1, .3, 1) forwards; }
-.serra .serra-a { stroke: rgba(59, 130, 246, .38); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.serra .serra-b { stroke: rgba(139, 92, 246, .22); stroke-width: 1.2; vector-effect: non-scaling-stroke; animation-delay: .5s; }
-:root[data-theme="dark"] .serra .serra-a { stroke: rgba(147, 180, 255, .4); }
-:root[data-theme="dark"] .serra .serra-b { stroke: rgba(196, 167, 255, .22); }
+.serra { position: absolute; left: -24px; right: -24px; top: -64px; height: 190px; z-index: -1; pointer-events: none; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 84%, transparent 100%), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 84%, transparent 100%), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect;
+  --c1: #e2eaf8; --c2: #c7d6f1; --c3: #a9c0e8; --c4: #8eaadf; --nevoa: rgba(255, 255, 255, .75); --astro-1: #fff6d6; --astro-2: rgba(255, 196, 92, .55); }
+.serra svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.serra-c path { fill: var(--cor); }
+.serra-c1 { --cor: var(--c1); opacity: .7; animation: serraDesliza 210s linear infinite; }
+.serra-c2 { --cor: var(--c2); opacity: .72; animation: serraDesliza 150s linear infinite; }
+.serra-c3 { --cor: var(--c3); opacity: .66; animation: serraDesliza 105s linear infinite; }
+.serra-c4 { --cor: var(--c4); opacity: .58; animation: serraDesliza 70s linear infinite; }
+@keyframes serraDesliza { from { transform: translateX(0); } to { transform: translateX(-1200px); } }
+.serra-nevoa { opacity: .55; animation: nevoaPassa 46s ease-in-out infinite alternate; }
+@keyframes nevoaPassa { from { transform: translateX(0); } to { transform: translateX(900px); } }
+.serra-astro { transform-box: fill-box; transform-origin: center; animation: astroRespira 9s ease-in-out infinite; }
+@keyframes astroRespira { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.08); opacity: 1; } }
+.serra-estrela { fill: #fff; animation: estrelaPisca 3.6s ease-in-out infinite; }
+@keyframes estrelaPisca { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+.serra-noite { --c1: #d4dbf2; --c2: #bcc6ea; --c3: #a0aee0; --c4: #8796d2; --astro-1: #f4f6ff; --astro-2: rgba(170, 186, 255, .45); }
+:root[data-theme="dark"] .serra { --c1: #34457e; --c2: #283766; --c3: #1d2a52; --c4: #121a38; --nevoa: rgba(160, 185, 255, .16); }
+:root[data-theme="dark"] .serra-dia { --astro-1: #ffe9b0; --astro-2: rgba(255, 170, 70, .35); }
+:root[data-theme="dark"] .serra-noite { --astro-1: #e8ecff; --astro-2: rgba(140, 160, 255, .3); }
+:root[data-theme="dark"] .serra-c1 { opacity: .9; } :root[data-theme="dark"] .serra-c2 { opacity: .92; } :root[data-theme="dark"] .serra-c3 { opacity: .94; } :root[data-theme="dark"] .serra-c4 { opacity: .96; }
+.serra > svg { animation: serraSurge 1.6s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes serraSurge { from { opacity: 0; transform: translateY(24px); } }
 @keyframes serraDesenha { to { stroke-dashoffset: 0; } }
 @supports (animation-timeline: scroll()) {
   .serra { animation: serraSobe linear both; animation-timeline: scroll(root); animation-range: 0 420px; }
-  @keyframes serraSobe { to { transform: translateY(-46px); opacity: .25; } }
+  @keyframes serraSobe { to { transform: translateY(-40px); opacity: .2; } }
 }
 
 /* 2. Saudação viva: ícone do período do dia, texto em degradê que se move, mão acenando */
@@ -886,7 +905,7 @@ html.tema-trocando::view-transition-new(root) { animation: temaCirculo .65s cubi
 @keyframes pontoSurge { from { opacity: 0; transform: scale(0); } 60% { transform: scale(1.6); } to { opacity: 1; transform: scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .serra path, .mini-linha .traco { stroke-dashoffset: 0; animation: none; }
+  .serra *, .mini-linha .traco { animation: none !important; } .mini-linha .traco { stroke-dashoffset: 0; }
   .mini-linha .area { opacity: .12; animation: none; } .mini-linha circle { opacity: 1; animation: none; }
   .saud-txt { animation: none; background-position: 100% 0; }
   .bg-orbs, .bg-orbs .aurora, .btn-primary::after { animation: none; }

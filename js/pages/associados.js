@@ -94,7 +94,7 @@
       const m = ui().modal({ title: 'Registrar pagamento', size: 'sm', body: `<form class="col">${ui().field({ name: 'pago_em', label: 'Data do pagamento', type: 'date', value: ICM.util.today() })}${ui().field({ name: 'forma', label: 'Forma', type: 'select', options: ICM.C.FORMAS_PAGTO })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 16)} Confirmar e gerar recibo</button>` });
       m.$('[data-ok]').addEventListener('click', e => ui().busy(e.currentTarget, async () => {
         await ui().run(() => ICM.api.associados.pagar(b.dataset.pagar, ICM.util.formData(m.$('form'))), 'Pagamento registrado');
-        m.close(); await ICM.reports.generate('mensalidade_recibo', { id: b.dataset.pagar }); after();
+        m.close(); await ui().linhaConcluida(b, { sair: false }); await ICM.reports.generate('mensalidade_recibo', { id: b.dataset.pagar }); after();
       }).catch(() => { }));
     }));
   }

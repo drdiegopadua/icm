@@ -119,7 +119,7 @@
       const pendentes = todos.filter(p => p.status === 'pendente').sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)));
       el.querySelector('[data-n]').innerHTML = pendentes.length ? `<span class="badge warn">${pendentes.length}</span>` : '';
       pedidosBox.innerHTML = !pendentes.length ? `<div class="xs muted">Nenhum pedido pendente.</div>` : pendentes.map(p => `
-        <div style="${linha}">
+        <div style="${linha}" data-linha>
           <div class="row between wrap"><div><b>${esc(nomeAluno(p.aluno_id))}</b> <span class="badge neutral">${tipo(p)}</span></div><span class="xs muted">${esc(String(p.criado_em || '').slice(0, 16).replace('T', ' '))}</span></div>
           <ul class="small" style="margin:6px 0 10px 18px">${detalhe(p)}</ul>
           <div class="row wrap" style="gap:8px"><button class="btn btn-primary btn-sm" data-aceitar="${esc(p.id)}">Aceitar</button><button class="btn btn-sm" data-recusar="${esc(p.id)}">Recusar</button></div>
@@ -148,7 +148,7 @@
         return ICM.store.update('solicitacoes_cadastro', p.id, fim);
       };
       const executar = async (p, aceitar, motivo) => {
-        try { await resolver(p, aceitar, motivo); ui().toast(aceitar ? 'Pedido aceito e aplicado.' : 'Pedido recusado.', 'ok'); }
+        try { await resolver(p, aceitar, motivo); ui().toast(aceitar ? 'Pedido aceito e aplicado.' : 'Pedido recusado.', 'ok'); await ui().linhaConcluida(`[data-aceitar="${p.id}"]`); }
         catch (e) { ui().toast(e.message, 'danger'); }
         await carregar();
         ICM.app.refreshAlerts();

@@ -162,7 +162,7 @@
       root.querySelectorAll('[data-baixa]').forEach(b => b.addEventListener('click', async () => {
         const m = ui().modal({ title: 'Registrar pagamento / recebimento', size: 'sm', body: `<form class="col">${ui().field({ name: 'data', label: 'Data', type: 'date', value: ICM.util.today() })}${ui().field({ name: 'conta_id', label: 'Conta', type: 'select', options: contas.map(c => [c.id, c.nome]) })}</form>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${I('check', 16)} Confirmar</button>` });
         const l = (await ICM.api.financeiro.lancamentos()).find(x => x.id === b.dataset.baixa); m.$('[name=conta_id]').value = l.conta_id;
-        m.$('[data-ok]').addEventListener('click', async () => { await ui().run(() => ICM.api.financeiro.baixar(l.id, ICM.util.formData(m.$('form'))), 'Baixa registrada'); m.close(); after ? after() : R[cur](); });
+        m.$('[data-ok]').addEventListener('click', async () => { await ui().run(() => ICM.api.financeiro.baixar(l.id, ICM.util.formData(m.$('form'))), 'Baixa registrada'); m.close(); await ui().linhaConcluida(`[data-baixa="${l.id}"]`, { sair: e => e.matches('.list-item') }); after ? after() : R[cur](); });
       }));
     }
 

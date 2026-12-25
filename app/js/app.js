@@ -611,6 +611,22 @@ async function telaVan() {
     icon: L.divIcon({ className: "", html: `<span class="pin-van">${icon("bus")}</span>`, iconSize: [40, 40], iconAnchor: [20, 20] }),
     zIndexOffset: 1000, title: "Van do Instituto",
   });
+  // A van desliza até a nova posição (em vez de pular de ponto em ponto). Saltos grandes (> 2 km) ou
+  // quem prefere menos movimento no aparelho: vai direto.
+  let vanAnim = 0;
+  const moverVan = (lat, lng) => {
+    cancelAnimationFrame(vanAnim);
+    if (!mapa.hasLayer(vanMarker)) { vanMarker.setLatLng([lat, lng]).addTo(mapa); return; }
+    const de = vanMarker.getLatLng();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || de.distanceTo([lat, lng]) > 2000) { vanMarker.setLatLng([lat, lng]); return; }
+    const t0 = performance.now(), dur = 1800;
+    const passo = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      vanMarker.setLatLng([de.lat + (lat - de.lat) * e, de.lng + (lng - de.lng) * e]);
+      if (k < 1) vanAnim = requestAnimationFrame(passo);
+    };
+    vanAnim = requestAnimationFrame(passo);
+  };
 
   // Desenha a rota (ida ou volta) conforme a que estiver em andamento.
   let rotaId = null, rota, paradas, minha, segPorPonto, linha = null, marcadores = [];
@@ -652,7 +668,7 @@ async function telaVan() {
     if (!$("#mapa")) return;
     const st = $("#van-status");
     if (!pos.em_rota) {
-      vanMarker.remove();
+      cancelAnimationFrame(vanAnim); vanMarker.remove();
       st.innerHTML = `${icon("bus")}<span>Van fora de rota no momento</span>`;
       $("#eta").textContent = "—";
       $("#eta-sub").textContent = "aguardando a van";
@@ -660,7 +676,7 @@ async function telaVan() {
       return;
     }
     if (pos.rota_id) desenharRota(pos.rota_id);
-    vanMarker.setLatLng([pos.lat, pos.lng]).addTo(mapa);
+    moverVan(pos.lat, pos.lng);
     const idx = pos.indice ?? indiceMaisProximo(pos.lat, pos.lng);
     const seg = Math.round((Date.now() - new Date(pos.atualizado_em)) / 1000);
     st.innerHTML = `<span class="ao-vivo"></span><span>Ao vivo · atualizado ${seg < 5 ? "agora" : `há ${seg}s`}</span>`;
@@ -1521,6 +1537,25 @@ function nomeMes(ym) { const [a, m] = ym.split("-"); const n = NOME_MES[Number(m
 function mesAtual() { const d = hoje(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 function mudaMes(ym, n) { const [a, m] = ym.split("-").map(Number); const d = new Date(a, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 
+/* Confete discreto: 100% de presença no mês. Aparece uma vez por aluno e mês neste aparelho. */
+function festejar(chave) {
+  try { if (localStorage.getItem(chave)) return; localStorage.setItem(chave, "1"); } catch (e) { /* modo privado: festeja mesmo assim */ }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cores = ["#f5c542", "#5bd38a", "#5aa9ff", "#ff7aa8", "#ffffff"];
+  for (let i = 0; i < 36; i++) {
+    const c = document.createElement("i");
+    c.className = "confete";
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.background = cores[i % cores.length];
+    c.style.animationDelay = Math.random() * 0.5 + "s";
+    c.style.animationDuration = 1.8 + Math.random() * 1.2 + "s";
+    c.style.setProperty("--gira", (Math.random() > .5 ? 1 : -1) * (360 + Math.random() * 360) + "deg");
+    c.style.setProperty("--x", (Math.random() * 80 - 40) + "px");
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 3600);
+  }
+}
+
 function telaResumo(params) {
   if (!ALUNOS.length) {
     view.innerHTML = `<div class="auth"><h2>Resumo do mês</h2><p class="sub">Entre com a matrícula e o código do aluno para ver a frequência, as faltas e os comunicados do mês.</p><a class="btn gold block" href="#/entrar">Entrar</a></div>`;
@@ -1567,7 +1602,9 @@ async function carregarResumo(a, mes, box) {
       ${faltas.some((f) => !f.justificada) && mes >= mudaMes(mesAtual(), -1) ? `<p class="small muted">Para justificar, use o quadro "Justificar faltas" na tela inicial (faltas dos últimos 30 dias).</p>` : ""}` : ""}
     ${aus.length ? `<h3 class="resumo-sub">Avisos de ausência enviados</h3>${aus.map((x) => `<div class="small resumo-linha"><b>${esc(dataCompleta(x.data))}</b>${x.turma ? " · " + esc(x.turma) : ""}${x.motivo ? ` — ${esc(x.motivo)}` : ""}</div>`).join("")}` : ""}
     <h3 class="resumo-sub">Comunicados do mês</h3>
+    ${freq === 100 ? `<div class="resumo-festa">🎉 <b>100% de presença!</b> ${esc(primeiro)} foi a todas as aulas do mês.</div>` : ""}
     ${com.length ? com.map((c) => `<details class="resumo-com"><summary><b>${esc(c.titulo || "Comunicado")}</b> <span class="xs muted">${esc(dataCompleta(String(c.em).slice(0, 10)))}</span></summary><p class="small">${esc(c.texto || "")}</p></details>`).join("") : `<p class="small muted">Nenhum comunicado neste mês.</p>`}`;
+  if (freq === 100) festejar(`icm_festa_${a.matricula || a.nome}_${mes}`);
 }
 
 /* ---------- Estudar em casa: apostila online de cada turma (montada pelo professor no ICM) ---------- */

@@ -841,3 +841,9 @@ html[data-letra="2"] #view { zoom: 1.25; }
 .estudo-acao audio { width: 100%; }
 .estudo-img { max-width: 100%; border-radius: 10px; display: block; }
 .estudo-feito { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+
+/* Confete dos 100% de presença no mês (Resumo do mês) */
+.confete { position: fixed; top: -14px; width: 8px; height: 12px; border-radius: 2px; z-index: 9999; pointer-events: none; animation: confete-cai 2.4s cubic-bezier(.25, .6, .45, 1) forwards; }
+@keyframes confete-cai { to { transform: translate(var(--x, 0), 105vh) rotate(var(--gira, 540deg)); opacity: .3; } }
+.resumo-festa { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(245, 197, 66, .14); border: 1px solid rgba(245, 197, 66, .4); font-size: 14px; animation: surgir .5s ease both; }
+@media (prefers-reduced-motion: reduce) { .confete { display: none; } .resumo-festa { animation: none; } }

@@ -9,7 +9,7 @@
 
   const catChip = c => { const x = CAT()[c] || CAT().outro; return `<span class="area-chip" style="--c:${x.cor}">${esc(x.nome)}</span>`; };
   const sitBadge = s => { const x = ICM.C.SITUACAO_PAT[s] || { nome: s, cls: 'neutral' }; return ui().badge(x.nome, x.cls, true); };
-  const empStatus = e => e.status === 'devolvido' ? ui().badge('Devolvido', 'ok', true) : e.status === 'extraviado' ? ui().badge('Extraviado', 'danger', true) : e.atrasado ? `<span class="alert-pill danger">${I('alert', 14)} Atrasado</span>` : ui().badge('Emprestado', '', true);
+  const empStatus = e => e.status === 'devolvido' ? ui().badge('Devolvido', 'ok', true) : e.status === 'extraviado' ? ui().badge('Extraviado', 'danger', true) : e.atrasado ? `<span class="alert-pill danger brilho">${I('alert', 14)} Atrasado</span>` : ui().badge('Emprestado', '', true);
 
   // ================= Página principal =================
   ICM.pages.patrimonio = async function (el, params, query) {
@@ -411,6 +411,7 @@
       if (d.estado_devolucao === 'extraviado' && !(await ui().confirm({ title: 'Registrar extravio', text: 'As unidades não devolvidas serão descontadas do inventário e o fato ficará no histórico do bem. Confirmar?', ok: 'Registrar extravio', danger: true }))) return;
       await ui().run(() => ICM.api.emprestimos.devolver(empId, d), 'Devolução registrada');
       m.close();
+      await ui().linhaConcluida(`[data-dev="${empId}"]`);
       await ICM.reports.generate('termo_devolucao', { emprestimo_id: empId });
       after ? after() : ICM.app.reload();
     }).catch(() => { }));

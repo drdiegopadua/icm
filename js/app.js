@@ -177,6 +177,11 @@
   };
 
   let alertCount = 0, atrasoCount = 0, inadCount = 0, pedidosCount = 0, docsCount = 0, chatCount = 0, govCount = 0, espacoCount = 0;
+  // Contadores do menu: guarda o último valor visto para dar um "pulinho" só quando o número sobe
+  const ultimaCont = {}; let contPronto = false;
+  const CHAVES_CONT = ['alertas', 'atrasos', 'inadimplentes', 'pedidos', 'docs', 'chat', 'gov', 'espaco'];
+  const guardarCont = () => CHAVES_CONT.forEach(k => { ultimaCont[k] = contagem(k); });
+  const subiu = c => contPronto && contagem(c) > (ultimaCont[c] || 0);
   const contagem = c => ({ alertas: alertCount, atrasos: atrasoCount, inadimplentes: inadCount, pedidos: pedidosCount, docs: docsCount, chat: chatCount, gov: govCount, espaco: espacoCount }[c] || 0);
   const DICA = { pedidos: 'Pedidos das famílias para aceitar', espaco: 'Espaço do Supabase acima de 70%', alertas: 'Alunos em alerta de faltas', atrasos: 'Empréstimos atrasados', inadimplentes: 'Associados inadimplentes', docs: 'Documentos vencidos ou vencendo', gov: 'Mandatos vencendo ou encerrados', chat: 'Mensagens não lidas' };
 
@@ -247,21 +252,23 @@
     const nav = root.querySelector('.tn-menu');
     const aberto = nav.querySelector('.tn-grupo.aberto .tn-grupo-btn');
     const abertoLbl = aberto ? aberto.dataset.lbl : null;
-    const badge = c => contagem(c) ? `<span class="count" title="${esc(DICA[c])}">${contagem(c)}</span>` : '';
+    const badge = c => contagem(c) ? `<span class="count${subiu(c) ? ' pula' : ''}" title="${esc(DICA[c])}">${contagem(c)}</span>` : '';
     nav.innerHTML = NAV().map(n => {
-      if (!n.itens) return `<a class="tn-item ${n.match.test(path) ? 'active' : ''}" href="${n.href}">${I(n.icon, 18)}<span>${esc(n.label)}</span>${n.count && contagem(n.count) ? (n.count === 'chat' ? `<span class="tn-cont" title="${esc(DICA[n.count])}">${contagem(n.count) > 99 ? '99+' : contagem(n.count)}</span>` : `<span class="tn-ponto" title="${esc(DICA[n.count])}"></span>`) : ''}</a>`;
+      if (!n.itens) return `<a class="tn-item ${n.match.test(path) ? 'active' : ''}" href="${n.href}">${I(n.icon, 18)}<span>${esc(n.label)}</span>${n.count && contagem(n.count) ? (n.count === 'chat' ? `<span class="tn-cont${subiu(n.count) ? ' pula' : ''}" title="${esc(DICA[n.count])}">${contagem(n.count) > 99 ? '99+' : contagem(n.count)}</span>` : `<span class="tn-ponto${subiu(n.count) ? ' pula' : ''}" title="${esc(DICA[n.count])}"></span>`) : ''}</a>`;
       if (!n.itens.length) return '';
       const ativo = n.itens.some(x => x.match.test(path));
       const pend = n.itens.some(x => x.count && contagem(x.count));
+      const pendSobe = n.itens.some(x => x.count && subiu(x.count));
       const ab = abertoLbl === n.label;
       const secs = [...new Set(n.itens.map(x => x.secao).filter(Boolean))];
       const mega = n.itens.length > 6 && secs.length > 1 && n.itens.every(x => x.secao);
       const link = (x, compacto) => `<a class="tn-link ${x.match.test(path) ? 'active' : ''}" href="${x.href}" role="menuitem"${compacto && x.desc ? ` title="${esc(x.desc)}"` : ''}><span class="tn-ic">${I(x.icon, compacto ? 16 : 18)}</span><span class="grow"><b>${esc(x.label)}</b>${x.desc && !compacto ? `<small>${esc(x.desc)}</small>` : ''}</span>${x.count ? badge(x.count) : ''}</a>`;
       return `<div class="tn-grupo ${ab ? 'aberto' : ''}">
-        <button class="tn-item tn-grupo-btn ${ativo ? 'active' : ''}" data-lbl="${esc(n.label)}" aria-haspopup="true" aria-expanded="${ab}">${I(n.icon, 18)}<span>${esc(n.label)}</span><span class="tn-seta">${I('chevronDown', 14)}</span>${pend ? '<span class="tn-ponto"></span>' : ''}</button>
+        <button class="tn-item tn-grupo-btn ${ativo ? 'active' : ''}" data-lbl="${esc(n.label)}" aria-haspopup="true" aria-expanded="${ab}">${I(n.icon, 18)}<span>${esc(n.label)}</span><span class="tn-seta">${I('chevronDown', 14)}</span>${pend ? `<span class="tn-ponto${pendSobe ? ' pula' : ''}"></span>` : ''}</button>
         ${mega ? `<div class="tn-drop tn-mega" role="menu">${secs.map(sc => `<div class="tn-col"><div class="tn-sec">${esc(sc)}</div>${n.itens.filter(x => x.secao === sc).map(x => link(x, true)).join('')}</div>`).join('')}</div>` : `<div class="tn-drop" role="menu">${n.itens.map(x => link(x, false)).join('')}</div>`}
       </div>`;
     }).join('');
+    if (contPronto) guardarCont();
   }
 
   // Voltar: vai para a tela "mãe" da trilha (ex.: aluno → lista de alunos); se não houver, volta no histórico
@@ -322,15 +329,30 @@
     if (!match) { view.innerHTML = `<div class="page">${ICM.ui.empty('Página não encontrada', 'alert')}</div>`; return; }
     if (!reqOk(match.page) || (ehProf() && !paginaProfOk(match.page))) { view.innerHTML = `<div class="page">${ICM.ui.empty(ehProf() && reqOk(match.page) ? 'Acesso restrito: o perfil de professor vê só o que é das próprias turmas.' : 'Acesso restrito: esta função não está liberada para o seu usuário. Fale com a direção.', 'lock')}</div>`; return; }
     if (match.perm && !ICM.auth.can(match.perm)) { view.innerHTML = `<div class="page">${ICM.ui.empty('Acesso restrito ao seu perfil.', 'lock')}</div>`; return; }
-    view.innerHTML = `<div class="page"><div class="card" style="height:120px;background:linear-gradient(90deg,var(--surface) 0,var(--surface-2) 50%,var(--surface) 100%);background-size:800px 100%;animation:shimmer 1.2s linear infinite"></div></div>`;
-    try {
-      await ICM.pages[match.page](view, params, query);
-      ICM.ui.countUp(view);
-    } catch (e) {
-      console.error(e);
-      view.innerHTML = `<div class="page">${ICM.ui.empty(e.code === 403 ? e.message : 'Não foi possível carregar esta página.', e.code === 403 ? 'lock' : 'alert')}</div>`;
-    }
+    const desenhar = async () => {
+      view.innerHTML = `<div class="page"><div class="card" style="height:120px;background:linear-gradient(90deg,var(--surface) 0,var(--surface-2) 50%,var(--surface) 100%);background-size:800px 100%;animation:shimmer 1.2s linear infinite"></div></div>`;
+      try {
+        await ICM.pages[match.page](view, params, query);
+        ICM.ui.countUp(view);
+      } catch (e) {
+        console.error(e);
+        view.innerHTML = `<div class="page">${ICM.ui.empty(e.code === 403 ? e.message : 'Não foi possível carregar esta página.', e.code === 403 ? 'lock' : 'alert')}</div>`;
+      }
+    };
+    // Troca de tela com deslize (transição nativa do navegador). Só quando muda de tela: redesenhar a mesma
+    // tela depois de salvar fica sem animação. Se a tela demora a carregar, o deslize segue com o "carregando".
+    const outraTela = path !== telaAtual; telaAtual = path;
+    if (!outraTela || !VT || matchMedia('(prefers-reduced-motion: reduce)').matches) return desenhar();
+    if (transicao) try { transicao.skipTransition(); } catch (e) { /* */ }
+    let fim; const terminou = new Promise(r => { fim = r; });
+    const t = document.startViewTransition(() => { const p = desenhar(); p.then(fim); return Promise.race([p, new Promise(r => setTimeout(r, 450))]); });
+    transicao = t;
+    t.finished.catch(() => { }).finally(() => { if (transicao === t) transicao = null; });
+    await terminou;
   }
+  const VT = typeof document.startViewTransition === 'function';
+  let transicao = null, telaAtual = null;
+  if (VT) document.documentElement.classList.add('vt');
 
   async function refreshAlerts() {
     try { alertCount = (await ICM.api.assiduidade.alertas()).length; } catch (e) { alertCount = 0; }
@@ -350,6 +372,16 @@
     try { chatCount = await ICM.api.chat.naoLidas(); } catch (e) { chatCount = 0; }
     const path = (location.hash || '#/').slice(1).split('?')[0];
     if (root.querySelector('.tn-menu')) renderNav(path);
+    if (!contPronto) { guardarCont(); contPronto = true; }
+  }
+
+  // Pedidos das famílias: confere a cada minuto (aba visível) se chegou pedido novo, sem refazer todos os alertas
+  async function conferirPedidos() {
+    if (!ICM.auth.can('alunos.editar')) return;
+    try {
+      const n = (await Promise.all(['solicitacoes_cadastro', 'solicitacoes_justificativa'].map(c => ICM.store.list(c, x => x.status === 'pendente').catch(() => [])))).flat().length;
+      if (n !== pedidosCount) { pedidosCount = n; const path = (location.hash || '#/').slice(1).split('?')[0]; if (root.querySelector('.tn-menu')) renderNav(path); }
+    } catch (e) { /* sem rede: tenta no próximo minuto */ }
   }
 
   async function start(user) {
@@ -362,6 +394,7 @@
     // Com o banco: mensagem nova chega na hora (tempo real); a verificação a cada 10 s continua como reserva
     if (ICM.store.aoMudar) ICM.store.aoMudar('chat_mensagens', () => { refreshChat(); document.dispatchEvent(new CustomEvent('icm:chat')); });
     setInterval(() => { if (!document.hidden) refreshChat(); }, 10000);
+    setInterval(() => { if (!document.hidden) conferirPedidos(); }, 60000);
     // Posts novos do blog → chat (quem tem permissão de grupos do chat verifica ao abrir e a cada 15 min)
     const verBlog = () => ICM.blog && ICM.blog.sincronizar().then(n => { if (n) refreshChat(); }).catch(() => { });
     verBlog();

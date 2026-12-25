@@ -246,9 +246,22 @@
   }
 
   // Contador animado
+  const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Ação concluída: a linha (tabela, item de lista ou [data-linha]) fica verde e, se sair=true, desliza para fora.
+  // Devolve uma promessa que termina quando a animação acaba, para só então redesenhar a tela.
+  function linhaConcluida(alvo, { sair = true } = {}) {
+    const base = typeof alvo === 'string' ? [...document.querySelectorAll(alvo)] : alvo instanceof Element ? [alvo] : [...(alvo || [])];
+    const els = base.map(e => e.closest('[data-linha], tr, .list-item') || e).filter((e, i, a) => e && e.isConnected && a.indexOf(e) === i);
+    if (!els.length || semMovimento()) return Promise.resolve();
+    els.forEach(e => { e.classList.add('linha-ok'); if (typeof sair === 'function' ? sair(e) : sair) e.classList.add('linha-sai'); });
+    return new Promise(r => setTimeout(r, 700));
+  }
+
   function countUp(root = document) {
     root.querySelectorAll('[data-count]').forEach(el => {
       const end = Number(el.dataset.count); const suf = el.dataset.suffix || ''; const t0 = performance.now(); const dur = 900;
+      if (!isFinite(end) || semMovimento()) { el.textContent = (isFinite(end) ? end.toLocaleString('pt-BR') : el.dataset.count) + suf; return; }
       const step = t => { const p = Math.min(1, (t - t0) / dur); const v = Math.round(end * (1 - Math.pow(1 - p, 3))); el.textContent = v.toLocaleString('pt-BR') + suf; if (p < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     });
@@ -262,5 +275,5 @@
       <div class="legend">${data.map(d => `<div><span class="sw" style="background:${d.c}"></span>${esc(d.l)} — <b>${d.v}</b></div>`).join('')}</div></div>`;
   }
 
-  ICM.ui = { toast, maisAcoes, rotularTabelas, modal, confirm, busy, run, badge, areaChip, statusAluno, statusProjeto, empty, kv, field, tabs, photoPicker, photoViewer, countUp, donut, nivelPill };
+  ICM.ui = { toast, maisAcoes, rotularTabelas, modal, confirm, busy, run, badge, areaChip, statusAluno, statusProjeto, empty, kv, field, tabs, photoPicker, photoViewer, countUp, linhaConcluida, donut, nivelPill };
 })();
